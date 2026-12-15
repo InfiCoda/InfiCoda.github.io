@@ -63,11 +63,11 @@ export const SITE_CONFIG = {
       src: '/audio/mass-destruction.mp3'
     },
     {
-      id: 'your-name',
+      id: 'kimi-no-kioku',
       index: '03',
-      title: '你的名字',
-      subtitle: 'Featured Track · 03',
-      src: '/audio/your-name.mp3'
+      title: 'キミの記憶 · 你的记忆',
+      subtitle: 'Persona 3 Reload · Ending',
+      src: '/audio/kimi-no-kioku.mp3'
     }
   ] as BgmTrack[],
   footerNote: 'coda · 2026',
