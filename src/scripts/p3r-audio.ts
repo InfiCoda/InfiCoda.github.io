@@ -1,10 +1,10 @@
 import type { BgmTrack } from '../config/site';
 
 /**
- * Persona 3 Reload "Sea of Souls" Acoustic UI Engine
- * - Built-in algorithmic stereo underwater convolution reverb + soft master compressor
- * - Physically inspired water droplets, wet glass-harmonic chimes, and stereo rising bubbles
- * - 3-track Walkman BGM controller (supports .mp3 / .m4a / .ogg / .flac dropped into public/audio/)
+ * Persona 3 Reload "Sea of Souls" Acoustic UI Engine (Soft Velvet Tuning)
+ * - Warm 1.45s low-passed underwater hall reverb + gentle compressor
+ * - Rounded 20ms+ attacks, low-register velvet glass tones, whisper-soft bubbles
+ * - 3-track Walkman BGM controller (supports .mp3 / .m4a / .ogg / .flac in public/audio/)
  */
 export class P3RAudioController {
   private ctx: AudioContext | null = null;
@@ -49,7 +49,7 @@ export class P3RAudioController {
       if (!this.isPlaying) return;
       this.isPlaying = false;
       const t = this.tracks[this.currentIdx];
-      this.emit(`待放入无加密音频：public${t.src}`, true);
+      this.emit(`待放入音频：public${t.src}`, true);
     });
 
     this.bgmAudio.addEventListener('playing', () => {
@@ -58,9 +58,9 @@ export class P3RAudioController {
     });
   }
 
-  /** Synthesizes a smooth, subdued underwater hall Impulse Response (no external files) */
+  /** Warm, hushed 1.45s underwater hall impulse response */
   private createUnderwaterReverb(ctx: AudioContext): ConvolverNode {
-    const duration = 1.25;
+    const duration = 1.45;
     const length = Math.floor(ctx.sampleRate * duration);
     const impulse = ctx.createBuffer(2, length, ctx.sampleRate);
 
@@ -69,12 +69,12 @@ export class P3RAudioController {
       let lp = 0;
       for (let i = 0; i < length; i++) {
         const t = i / length;
-        // Soft pre-delay + smooth exponential decay
-        const env = i < ctx.sampleRate * 0.012 ? i / (ctx.sampleRate * 0.012) : Math.pow(1 - t, 3.1);
+        const preDelay = ctx.sampleRate * 0.018;
+        const env = i < preDelay ? i / preDelay : Math.pow(1 - t, 3.3);
         const white = Math.random() * 2 - 1;
-        // Heavy low-pass damping for a dark, submerged glass space
-        lp = lp * 0.78 + white * 0.22;
-        data[i] = lp * env * 0.65;
+        // Very warm dark damping
+        lp = lp * 0.86 + white * 0.14;
+        data[i] = lp * env * 0.55;
       }
     }
 
@@ -93,33 +93,32 @@ export class P3RAudioController {
     if (!this.ctx) {
       const ctx = new AudioCtx();
       const compressor = ctx.createDynamicsCompressor();
-      compressor.threshold.value = -14;
-      compressor.knee.value = 18;
-      compressor.ratio.value = 4;
-      compressor.attack.value = 0.005;
-      compressor.release.value = 0.14;
+      compressor.threshold.value = -18;
+      compressor.knee.value = 24;
+      compressor.ratio.value = 3.5;
+      compressor.attack.value = 0.012;
+      compressor.release.value = 0.18;
       compressor.connect(ctx.destination);
 
       const dry = ctx.createGain();
-      dry.gain.value = 0.85;
+      dry.gain.value = 0.72;
       dry.connect(compressor);
 
       const reverb = this.createUnderwaterReverb(ctx);
       const wetFilter = ctx.createBiquadFilter();
       wetFilter.type = 'lowpass';
-      wetFilter.frequency.value = 2600;
+      wetFilter.frequency.value = 1650;
 
-      const wet = ctx.createGain();
-      wet.gain.value = 0.42;
-      reverb.connect(wetFilter).connect(wet).connect(compressor);
+      const wetOut = ctx.createGain();
+      wetOut.gain.value = 0.48;
+      reverb.connect(wetFilter).connect(wetOut).connect(compressor);
 
-      this.ctx = ctx;
-      this.dryGain = dry;
-      this.wetGain = reverb as unknown as GainNode;
-      // Connect a clean wet send gain into convolver
       const wetSend = ctx.createGain();
       wetSend.gain.value = 1.0;
       wetSend.connect(reverb);
+
+      this.ctx = ctx;
+      this.dryGain = dry;
       this.wetGain = wetSend;
     }
 
@@ -129,7 +128,7 @@ export class P3RAudioController {
     return this.ctx;
   }
 
-  private route(node: AudioNode, wetAmount = 0.35, pan = 0) {
+  private route(node: AudioNode, wetAmount = 0.45, pan = 0) {
     if (!this.ctx || !this.dryGain || !this.wetGain) return;
     let src: AudioNode = node;
     if (typeof this.ctx.createStereoPanner === 'function' && pan !== 0) {
@@ -146,52 +145,53 @@ export class P3RAudioController {
     }
   }
 
-  /** Soft crystalline glass partial (pure fundamental + whisper inharmonic glass overtone) */
-  private spawnGlassTone(
+  /** Velvet underwater glass tone — slow rounded attack, warm octave shimmer, zero harsh click */
+  private spawnVelvetTone(
     ctx: AudioContext,
     startTime: number,
     freq: number,
     duration: number,
     peakGain: number,
-    wetAmount = 0.48,
-    pan = 0
+    wetAmount = 0.58,
+    pan = 0,
+    attack = 0.022
   ) {
     const osc = ctx.createOscillator();
-    const overtone = ctx.createOscillator();
+    const harmonic = ctx.createOscillator();
     const lp = ctx.createBiquadFilter();
     const g = ctx.createGain();
-    const og = ctx.createGain();
+    const hg = ctx.createGain();
 
     osc.type = 'sine';
     osc.frequency.setValueAtTime(freq, startTime);
 
-    // Classic wine-glass / wet crystal overtone ratio (~2.756x fundamental, very subtle)
-    overtone.type = 'sine';
-    overtone.frequency.setValueAtTime(freq * 2.756, startTime);
-    og.gain.setValueAtTime(peakGain * 0.14, startTime);
-    og.gain.exponentialRampToValueAtTime(0.0001, startTime + duration * 0.35);
+    // Whisper-soft octave partial instead of metallic overtone for gentle warmth
+    harmonic.type = 'sine';
+    harmonic.frequency.setValueAtTime(freq * 2, startTime);
+    hg.gain.setValueAtTime(0.0001, startTime);
+    hg.gain.linearRampToValueAtTime(peakGain * 0.12, startTime + attack * 1.2);
+    hg.gain.exponentialRampToValueAtTime(0.0001, startTime + duration * 0.45);
 
     lp.type = 'lowpass';
-    lp.frequency.setValueAtTime(Math.min(4800, freq * 3.5), startTime);
-    lp.frequency.exponentialRampToValueAtTime(Math.max(900, freq * 1.4), startTime + duration);
+    lp.frequency.setValueAtTime(Math.min(1950, freq * 2.4), startTime);
+    lp.frequency.exponentialRampToValueAtTime(Math.max(650, freq * 1.15), startTime + duration);
 
     g.gain.setValueAtTime(0.0001, startTime);
-    g.gain.linearRampToValueAtTime(peakGain, startTime + 0.007);
+    g.gain.linearRampToValueAtTime(peakGain, startTime + attack);
     g.gain.exponentialRampToValueAtTime(0.0001, startTime + duration);
 
-    osc.connect(g);
-    overtone.connect(og).connect(lp);
-    g.connect(lp);
+    osc.connect(g).connect(lp);
+    harmonic.connect(hg).connect(lp);
     this.route(lp, wetAmount, pan);
 
     osc.start(startTime);
-    overtone.start(startTime);
-    osc.stop(startTime + duration + 0.04);
-    overtone.stop(startTime + duration * 0.4 + 0.04);
+    harmonic.start(startTime);
+    osc.stop(startTime + duration + 0.05);
+    harmonic.stop(startTime + duration * 0.5 + 0.05);
   }
 
-  /** Physically modeled rising water droplet ("plip") */
-  private spawnWaterDroplet(
+  /** Soft muffled underwater bubble droplet */
+  private spawnSoftDroplet(
     ctx: AudioContext,
     startTime: number,
     startFreq: number,
@@ -201,20 +201,25 @@ export class P3RAudioController {
     pan = 0
   ) {
     const osc = ctx.createOscillator();
+    const lp = ctx.createBiquadFilter();
     const g = ctx.createGain();
+
     osc.type = 'sine';
     osc.frequency.setValueAtTime(startFreq, startTime);
     osc.frequency.exponentialRampToValueAtTime(endFreq, startTime + dur);
 
+    lp.type = 'lowpass';
+    lp.frequency.value = 1400;
+
     g.gain.setValueAtTime(0.0001, startTime);
-    g.gain.linearRampToValueAtTime(peakGain, startTime + dur * 0.22);
+    g.gain.linearRampToValueAtTime(peakGain, startTime + dur * 0.34);
     g.gain.exponentialRampToValueAtTime(0.0001, startTime + dur);
 
-    osc.connect(g);
-    this.route(g, 0.52, pan);
+    osc.connect(lp).connect(g);
+    this.route(g, 0.62, pan);
 
     osc.start(startTime);
-    osc.stop(startTime + dur + 0.03);
+    osc.stop(startTime + dur + 0.04);
   }
 
   public unlock() {
@@ -234,26 +239,25 @@ export class P3RAudioController {
     this.emit(
       this.isPlaying
         ? `NOW PLAYING · ${this.tracks[this.currentIdx].title}`
-        : 'P3R 水晶交互音效就绪 · 曲目放入 public/audio/ 即播',
+        : '轻柔水下交互音效已就绪 · 音频放入 public/audio/ 即播',
       false
     );
     return this.sfxEnabled;
   }
 
-  /** 1. Makoto Underwater Plunge — Deep submerged whoosh + stereo rising bubble cluster */
+  /** 1. Soft Makoto Underwater Plunge — Warm deep current + 5 hushed stereo bubbles */
   public playSplash() {
     const ctx = this.ensureContext();
     if (!ctx || ctx.state !== 'running') return;
     const now = ctx.currentTime;
 
-    // Warm, deep brown-filtered underwater surge (no harsh white hiss)
-    const length = Math.floor(ctx.sampleRate * 1.45);
+    const length = Math.floor(ctx.sampleRate * 1.65);
     const buffer = ctx.createBuffer(1, length, ctx.sampleRate);
     const data = buffer.getChannelData(0);
     let last = 0;
     for (let i = 0; i < length; i++) {
-      last = (last + 0.035 * (Math.random() * 2 - 1)) / 1.035;
-      data[i] = last * 3.8;
+      last = (last + 0.024 * (Math.random() * 2 - 1)) / 1.024;
+      data[i] = last * 3.6;
     }
 
     const noise = ctx.createBufferSource();
@@ -261,95 +265,92 @@ export class P3RAudioController {
 
     const filter = ctx.createBiquadFilter();
     filter.type = 'lowpass';
-    filter.Q.setValueAtTime(1.8, now);
-    filter.frequency.setValueAtTime(980, now);
-    filter.frequency.exponentialRampToValueAtTime(170, now + 1.25);
+    filter.Q.setValueAtTime(1.1, now);
+    filter.frequency.setValueAtTime(620, now);
+    filter.frequency.exponentialRampToValueAtTime(130, now + 1.45);
 
     const g = ctx.createGain();
     g.gain.setValueAtTime(0.0001, now);
-    g.gain.linearRampToValueAtTime(0.24, now + 0.14);
-    g.gain.exponentialRampToValueAtTime(0.0001, now + 1.4);
+    g.gain.linearRampToValueAtTime(0.15, now + 0.26);
+    g.gain.exponentialRampToValueAtTime(0.0001, now + 1.6);
 
     noise.connect(filter).connect(g);
-    this.route(g, 0.55, 0);
+    this.route(g, 0.62, 0);
     noise.start(now);
-    noise.stop(now + 1.45);
+    noise.stop(now + 1.65);
 
-    // Subtle deep-water pressure bloom
+    // Gentle deep-water swell
     const sub = ctx.createOscillator();
     const sg = ctx.createGain();
     sub.type = 'sine';
-    sub.frequency.setValueAtTime(118, now);
-    sub.frequency.exponentialRampToValueAtTime(44, now + 0.85);
+    sub.frequency.setValueAtTime(98, now);
+    sub.frequency.exponentialRampToValueAtTime(42, now + 1.05);
     sg.gain.setValueAtTime(0.0001, now);
-    sg.gain.linearRampToValueAtTime(0.14, now + 0.08);
-    sg.gain.exponentialRampToValueAtTime(0.0001, now + 0.92);
+    sg.gain.linearRampToValueAtTime(0.085, now + 0.16);
+    sg.gain.exponentialRampToValueAtTime(0.0001, now + 1.15);
     sub.connect(sg);
-    this.route(sg, 0.25, 0);
+    this.route(sg, 0.3, 0);
     sub.start(now);
-    sub.stop(now + 0.95);
+    sub.stop(now + 1.2);
 
-    // 6 delicate stereo underwater bubbles rising after the plunge
     const bubbles = [
-      { delay: 0.18, f0: 310, f1: 720, pan: -0.45, vol: 0.035 },
-      { delay: 0.29, f0: 420, f1: 960, pan: 0.35, vol: 0.03 },
-      { delay: 0.42, f0: 360, f1: 820, pan: -0.2, vol: 0.028 },
-      { delay: 0.56, f0: 510, f1: 1120, pan: 0.5, vol: 0.024 },
-      { delay: 0.72, f0: 390, f1: 860, pan: -0.3, vol: 0.02 },
-      { delay: 0.92, f0: 580, f1: 1240, pan: 0.15, vol: 0.018 }
+      { delay: 0.24, f0: 260, f1: 540, pan: -0.4, vol: 0.017 },
+      { delay: 0.40, f0: 340, f1: 680, pan: 0.32, vol: 0.015 },
+      { delay: 0.58, f0: 290, f1: 600, pan: -0.18, vol: 0.014 },
+      { delay: 0.78, f0: 390, f1: 740, pan: 0.42, vol: 0.012 },
+      { delay: 1.02, f0: 320, f1: 640, pan: -0.1, vol: 0.01 }
     ];
     bubbles.forEach((b) => {
-      this.spawnWaterDroplet(ctx, now + b.delay, b.f0, b.f1, 0.068, b.vol, b.pan);
+      this.spawnSoftDroplet(ctx, now + b.delay, b.f0, b.f1, 0.085, b.vol, b.pan);
     });
   }
 
-  /** 2. P3R Slanted Blade Hover — Ultra-clean wet crystal cursor tick (debounced, never harsh) */
+  /** 2. Whisper-soft Blade Hover — Barely-there water breath (75ms debounce) */
   public playBladeHover() {
     const ctx = this.ensureContext();
     if (!ctx || ctx.state !== 'running') return;
     const nowMs = performance.now();
-    if (nowMs - this.lastHoverAt < 55) return;
+    if (nowMs - this.lastHoverAt < 75) return;
     this.lastHoverAt = nowMs;
 
     const now = ctx.currentTime;
-    // Soft high-precision droplet-on-glass tick (D6 subtle shimmer)
-    this.spawnWaterDroplet(ctx, now, 980, 1480, 0.032, 0.032, -0.15);
-    this.spawnGlassTone(ctx, now, 1174.66, 0.13, 0.026, 0.38, -0.15);
+    this.spawnSoftDroplet(ctx, now, 680, 960, 0.042, 0.015, -0.12);
+    this.spawnVelvetTone(ctx, now, 880, 0.22, 0.013, 0.5, -0.12, 0.016);
   }
 
-  /** 3. P3R Canvas Click / Vortex Release — Aqua droplet + Velvet-style glass maj9 chime */
+  /** 3. Soft Canvas Click / Vortex Release — Gentle water drop + warm hushed glass fifth */
   public playShatter(strong = false) {
     const ctx = this.ensureContext();
     if (!ctx || ctx.state !== 'running') return;
     const now = ctx.currentTime;
 
     if (!strong) {
-      // Single click: gentle water droplet plip + serene 2-note wet glass fifth (F#5 + C#6)
-      this.spawnWaterDroplet(ctx, now, 430, 880, 0.052, 0.042, 0);
-      this.spawnGlassTone(ctx, now + 0.012, 739.99, 0.42, 0.046, 0.55, -0.12);
-      this.spawnGlassTone(ctx, now + 0.048, 1108.73, 0.52, 0.032, 0.62, 0.16);
+      // Single click: soft muted water droplet + warm D5 -> A5 velvet glass echo
+      this.spawnSoftDroplet(ctx, now, 340, 640, 0.068, 0.022, 0);
+      this.spawnVelvetTone(ctx, now + 0.015, 587.33, 0.58, 0.024, 0.65, -0.12, 0.024);
+      this.spawnVelvetTone(ctx, now + 0.062, 880.0, 0.72, 0.016, 0.72, 0.14, 0.028);
     } else {
-      // Vortex release: luminous staggered Dmaj9 crystal cascade (D5 -> F#5 -> A5 -> E6)
-      this.spawnWaterDroplet(ctx, now, 320, 780, 0.07, 0.048, 0);
+      // Vortex release: dreamy hushed Dmaj9 bloom drifting underwater
+      this.spawnSoftDroplet(ctx, now, 280, 590, 0.085, 0.024, 0);
       const chord = [
-        { f: 587.33, t: 0.0, g: 0.045, p: -0.35 },
-        { f: 739.99, t: 0.038, g: 0.042, p: -0.12 },
-        { f: 880.0, t: 0.078, g: 0.038, p: 0.15 },
-        { f: 1318.51, t: 0.12, g: 0.03, p: 0.38 }
+        { f: 293.66, t: 0.0, g: 0.024, p: -0.32 },
+        { f: 440.0, t: 0.055, g: 0.022, p: -0.1 },
+        { f: 659.25, t: 0.115, g: 0.018, p: 0.14 },
+        { f: 739.99, t: 0.175, g: 0.015, p: 0.34 }
       ];
       chord.forEach((n) => {
-        this.spawnGlassTone(ctx, now + n.t, n.f, 0.72, n.g, 0.68, n.p);
+        this.spawnVelvetTone(ctx, now + n.t, n.f, 1.05, n.g, 0.78, n.p, 0.036);
       });
     }
   }
 
-  /** 4. P3R Menu Confirm / Track Switch — Crisp aqua-glass rising fifth */
+  /** 4. Hushed Track Switch / Confirm */
   public playTrackSwitch() {
     const ctx = this.ensureContext();
     if (!ctx || ctx.state !== 'running') return;
     const now = ctx.currentTime;
-    this.spawnGlassTone(ctx, now, 659.25, 0.19, 0.042, 0.42, -0.1);
-    this.spawnGlassTone(ctx, now + 0.038, 987.77, 0.34, 0.038, 0.52, 0.14);
+    this.spawnVelvetTone(ctx, now, 523.25, 0.28, 0.022, 0.52, -0.08, 0.02);
+    this.spawnVelvetTone(ctx, now + 0.05, 783.99, 0.46, 0.018, 0.62, 0.1, 0.024);
   }
 
   public async selectTrack(index: number, autoPlay = true) {
@@ -390,7 +391,7 @@ export class P3RAudioController {
       await this.bgmAudio.play();
     } catch {
       this.isPlaying = false;
-      this.emit(`待放入无加密音频：public${track.src}`, true);
+      this.emit(`待放入音频：public${track.src}`, true);
     }
   }
 
