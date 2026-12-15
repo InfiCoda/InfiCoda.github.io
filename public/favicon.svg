@@ -1,0 +1,7 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64">
+  <rect width="64" height="64" rx="12" fill="#040B1A" />
+  <ellipse cx="32" cy="32" rx="14.5" ry="18.5" fill="none" stroke="#18D8FF" stroke-width="3.4" />
+  <line x1="32" y1="7" x2="32" y2="57" stroke="#18D8FF" stroke-width="3.2" stroke-linecap="round" />
+  <line x1="11" y1="32" x2="53" y2="32" stroke="#18D8FF" stroke-width="3.2" stroke-linecap="round" />
+  <rect x="47" y="45" width="7" height="7" transform="rotate(45 50.5 48.5)" fill="#E8FF14" />
+</svg>

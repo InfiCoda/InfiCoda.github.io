@@ -1,0 +1,36 @@
+---
+import { getCollection } from 'astro:content';
+
+const posts = (await getCollection('articles', ({ data }) => !data.draft)).sort(
+  (a, b) => b.data.date.valueOf() - a.data.date.valueOf()
+);
+
+function formatDate(d: Date) {
+  const y = d.getFullYear();
+  const m = String(d.getMonth() + 1).padStart(2, '0');
+  const day = String(d.getDate()).padStart(2, '0');
+  return `${y}.${m}.${day}`;
+}
+---
+
+<section class="band reveal" id="articles">
+  <div class="band-meta">
+    <span class="band-index">03 / ARTICLES</span>
+    <span class="band-title">文章</span>
+    <span class="draft-pill">MARKDOWN · GIT SYNC</span>
+  </div>
+  <div class="index-list">
+    {
+      posts.map((post) => (
+        <a class="index-row" href={`/articles/${post.id}/`}>
+          <span class="row-date">{formatDate(post.data.date)}</span>
+          <div class="row-main">
+            <span class="row-name">{post.data.title}</span>
+            <span class="row-note">{post.data.summary}</span>
+          </div>
+          <span class="row-arrow">→</span>
+        </a>
+      ))
+    }
+  </div>
+</section>

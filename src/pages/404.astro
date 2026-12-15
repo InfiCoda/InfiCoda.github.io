@@ -1,0 +1,28 @@
+---
+import BaseLayout from '../layouts/BaseLayout.astro';
+import CodaGlyph from '../components/CodaGlyph.astro';
+---
+
+<BaseLayout title="404 · DARK HOUR — coda">
+  <main
+    style="min-height:100svh;display:grid;place-items:center;padding:32px;background:radial-gradient(ellipse 65% 55% at 50% 45%, rgba(0,82,255,0.28), #040B1A 70%);"
+  >
+    <div style="text-align:center;max-width:460px;">
+      <div style="display:inline-flex;align-items:center;gap:10px;margin-bottom:14px;">
+        <CodaGlyph size={24} />
+        <span class="band-index">404 / DARK HOUR</span>
+      </div>
+      <h1
+        style="font-family:var(--p3-serif);font-size:28px;margin:0 0 12px;color:var(--p3-white);"
+      >
+        这里已经沉入水面之下。
+      </h1>
+      <p style="font-size:14px;line-height:1.8;color:var(--p3-muted);margin:0 0 24px;">
+        你访问的页面不存在或尚未归档，回到水面重新开始吧。
+      </p>
+      <a class="shard-btn" href="/" style="display:inline-block;text-decoration:none;padding:8px 20px;">
+        返回 coda 首页 →
+      </a>
+    </div>
+  </main>
+</BaseLayout>

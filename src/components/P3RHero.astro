@@ -1,0 +1,94 @@
+---
+import { SITE_CONFIG } from '../config/site';
+import CodaGlyph from './CodaGlyph.astro';
+import AudioDeck from './AudioDeck.astro';
+---
+
+<section class="hero-stage" id="top" aria-label="coda 结城理入水式开场">
+  <div class="hero-shard-bg" aria-hidden="true"></div>
+  <div class="hero-watermark" aria-hidden="true">CODA</div>
+  <canvas class="hero-canvas" id="coda-canvas" aria-hidden="true"></canvas>
+
+  <header class="hero-topbar">
+    <div class="brand-cluster dive-ui dive-top-left">
+      <a href="#top" class="brand-mark">
+        <CodaGlyph size={22} />
+        <span class="brand-name">{SITE_CONFIG.brandId}</span>
+      </a>
+      <span class="brand-sub">PERSONAL ARCHIVE · CODA</span>
+    </div>
+
+    <div class="hud-right dive-ui dive-top-right">
+      <div class="p3r-hud" aria-label="实时日期与月相">
+        <div class="hud-date-wrap">
+          <span class="hud-date" id="hud-date">--/--</span>
+          <span class="hud-day" id="hud-day">---</span>
+        </div>
+        <div class="hud-divider" aria-hidden="true"></div>
+        <div class="hud-moon-wrap">
+          <svg class="moon-svg" id="hud-moon-svg" viewBox="0 0 28 28" aria-hidden="true"></svg>
+          <div class="hud-moon-text">
+            <span class="hud-moon-phase" id="hud-moon-phase">月相</span>
+            <span class="hud-moon-next" id="hud-moon-next">距满月</span>
+          </div>
+        </div>
+      </div>
+
+      <div class="hud-controls">
+        <button type="button" class="shard-btn is-active" id="sfx-btn">音效 ON</button>
+        <button type="button" class="shard-btn" id="replay-btn">重播入水</button>
+        <button type="button" class="shard-btn" id="motion-btn">暂停动效</button>
+      </div>
+    </div>
+  </header>
+
+  <div class="hero-middle">
+    <nav aria-label="主导航">
+      <ul class="p3r-blade-nav">
+        <li class="blade-item dive-ui dive-blade-1">
+          <a class="blade-link" href="#manifesto">
+            <span class="blade-num">01</span>
+            <span>MANIFESTO</span>
+            <span class="blade-zh">理念</span>
+          </a>
+        </li>
+        <li class="blade-item dive-ui dive-blade-2">
+          <a class="blade-link" href="#works">
+            <span class="blade-num">02</span>
+            <span>WORKS</span>
+            <span class="blade-zh">作品集</span>
+          </a>
+        </li>
+        <li class="blade-item dive-ui dive-blade-3">
+          <a class="blade-link" href="#articles">
+            <span class="blade-num">03</span>
+            <span>ARTICLES</span>
+            <span class="blade-zh">文章</span>
+          </a>
+        </li>
+      </ul>
+    </nav>
+
+    <AudioDeck />
+  </div>
+
+  <div class="hero-bottom dive-ui dive-bottom">
+    <div class="slogan-block">
+      <p class="wide-motto">{SITE_CONFIG.wideMotto}</p>
+      <p class="hero-slogan">{SITE_CONFIG.slogan}</p>
+    </div>
+    <div class="hero-hints">
+      <span class="gesture-hint">
+        <strong>划过</strong> 拨水折射 · <strong>单击</strong> 碎镜冲击 <span class="lime-dot">●</span> · <strong>长按</strong> 深潜漩涡
+      </span>
+      <a href="#manifesto" class="scroll-cue">DIVE DEEPER ↓</a>
+    </div>
+  </div>
+</section>
+
+<div class="slash-divider" aria-hidden="true"></div>
+
+<script>
+  import { bootP3RExperience } from '../scripts/p3r-engine';
+  bootP3RExperience();
+</script>

@@ -1,0 +1,13 @@
+# Dependencies & build output
+node_modules/
+dist/
+.astro/
+
+# Logs & OS files
+npm-debug.log*
+.DS_Store
+
+# Environment files (never commit secrets)
+.env
+.env.*
+!.env.example

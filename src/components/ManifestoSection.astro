@@ -1,0 +1,16 @@
+---
+import { SITE_CONFIG } from '../config/site';
+---
+
+<section class="band reveal" id="manifesto">
+  <div class="band-meta">
+    <span class="band-index">01 / MANIFESTO</span>
+    <span class="band-title">关于作者与想法</span>
+    <span class="draft-pill">占位文案 · 可在 src/config/site.ts 替换</span>
+  </div>
+  <div class="manifesto-body">
+    <h2 class="manifesto-heading">{SITE_CONFIG.manifestoTitle}</h2>
+    {SITE_CONFIG.manifestoParagraphs.map((paragraph) => <p class="manifesto-p">{paragraph}</p>)}
+    <div class="manifesto-sign">{SITE_CONFIG.signature}</div>
+  </div>
+</section>

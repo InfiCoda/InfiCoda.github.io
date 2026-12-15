@@ -1,0 +1,40 @@
+---
+import BaseLayout from '../layouts/BaseLayout.astro';
+import P3RHero from '../components/P3RHero.astro';
+import ManifestoSection from '../components/ManifestoSection.astro';
+import WorksSection from '../components/WorksSection.astro';
+import ArticlesSection from '../components/ArticlesSection.astro';
+import CodaGlyph from '../components/CodaGlyph.astro';
+import { SITE_CONFIG } from '../config/site';
+---
+
+<BaseLayout>
+  <P3RHero />
+
+  <main class="content-flow">
+    <div class="content-inner">
+      <ManifestoSection />
+      <WorksSection />
+      <ArticlesSection />
+    </div>
+  </main>
+
+  <footer class="site-footer">
+    <div class="footer-inner">
+      <div class="footer-id">
+        <CodaGlyph size={15} />
+        <span>{SITE_CONFIG.footerNote}</span>
+      </div>
+      <span class="footer-wide">{SITE_CONFIG.wideMotto}</span>
+      <div class="footer-links">
+        {
+          SITE_CONFIG.links.map((link) => (
+            <a href={link.href} target="_blank" rel="noopener noreferrer">
+              {link.label}
+            </a>
+          ))
+        }
+      </div>
+    </div>
+  </footer>
+</BaseLayout>
