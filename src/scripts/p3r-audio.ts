@@ -1,10 +1,19 @@
 import type { BgmTrack } from '../config/site';
 
+export type PlaybackStatus = 'idle' | 'loading' | 'playing' | 'paused' | 'unavailable';
+
+export interface AudioDeckSnapshot {
+  trackIndex: number;
+  track: BgmTrack;
+  playbackStatus: PlaybackStatus;
+  sfxEnabled: boolean;
+  statusText: string;
+}
+
 /**
  * Persona 3 Reload "Sea of Souls" Acoustic UI Engine (Soft Velvet Tuning)
- * - Warm 1.45s low-passed underwater hall reverb + gentle compressor
- * - Rounded 20ms+ attacks, low-register velvet glass tones, whisper-soft bubbles
- * - 3-track Walkman BGM controller (supports .mp3 / .m4a / .ogg / .flac in public/audio/)
+ * - Interactive particle SFX ONLY fires for direct particle canvas gestures (never interferes with nav/player)
+ * - Cleanly separated 3-track BGM controller with visitor-friendly status messages
  */
 export class P3RAudioController {
   private ctx: AudioContext | null = null;
@@ -14,26 +23,10 @@ export class P3RAudioController {
   private bgmAudio: HTMLAudioElement;
   private tracks: readonly BgmTrack[];
   private currentIdx = 0;
-  private isPlaying = false;
-  private lastHoverAt = 0;
-  private onStateChange?: (state: {
-    track: BgmTrack;
-    isPlaying: boolean;
-    sfxEnabled: boolean;
-    statusText: string;
-    isWarn: boolean;
-  }) => void;
+  private playbackStatus: PlaybackStatus = 'idle';
+  private onStateChange?: (state: AudioDeckSnapshot) => void;
 
-  constructor(
-    tracks: readonly BgmTrack[],
-    onStateChange?: (state: {
-      track: BgmTrack;
-      isPlaying: boolean;
-      sfxEnabled: boolean;
-      statusText: string;
-      isWarn: boolean;
-    }) => void
-  ) {
+  constructor(tracks: readonly BgmTrack[], onStateChange?: (state: AudioDeckSnapshot) => void) {
     this.tracks = tracks;
     this.onStateChange = onStateChange;
     this.bgmAudio = new Audio();
@@ -45,16 +38,24 @@ export class P3RAudioController {
       this.bgmAudio.src = this.tracks[0].src;
     }
 
-    this.bgmAudio.addEventListener('error', () => {
-      if (!this.isPlaying) return;
-      this.isPlaying = false;
-      const t = this.tracks[this.currentIdx];
-      this.emit(`待放入音频：public${t.src}`, true);
+    this.bgmAudio.addEventListener('waiting', () => {
+      if (this.playbackStatus === 'playing' || this.playbackStatus === 'loading') {
+        this.playbackStatus = 'loading';
+        this.emit('正在加载曲目…');
+      }
     });
 
     this.bgmAudio.addEventListener('playing', () => {
+      this.playbackStatus = 'playing';
       const t = this.tracks[this.currentIdx];
-      this.emit(`NOW PLAYING · ${t.title}`, false);
+      this.emit(`正在播放 · ${t.title}`);
+    });
+
+    this.bgmAudio.addEventListener('error', () => {
+      if (this.playbackStatus === 'idle' || this.playbackStatus === 'paused') return;
+      this.playbackStatus = 'unavailable';
+      const t = this.tracks[this.currentIdx];
+      this.emit(`「${t.title}」暂不可播放（音源筹备中）`);
     });
   }
 
@@ -72,7 +73,6 @@ export class P3RAudioController {
         const preDelay = ctx.sampleRate * 0.018;
         const env = i < preDelay ? i / preDelay : Math.pow(1 - t, 3.3);
         const white = Math.random() * 2 - 1;
-        // Very warm dark damping
         lp = lp * 0.86 + white * 0.14;
         data[i] = lp * env * 0.55;
       }
@@ -145,7 +145,6 @@ export class P3RAudioController {
     }
   }
 
-  /** Velvet underwater glass tone — slow rounded attack, warm octave shimmer, zero harsh click */
   private spawnVelvetTone(
     ctx: AudioContext,
     startTime: number,
@@ -165,7 +164,6 @@ export class P3RAudioController {
     osc.type = 'sine';
     osc.frequency.setValueAtTime(freq, startTime);
 
-    // Whisper-soft octave partial instead of metallic overtone for gentle warmth
     harmonic.type = 'sine';
     harmonic.frequency.setValueAtTime(freq * 2, startTime);
     hg.gain.setValueAtTime(0.0001, startTime);
@@ -190,7 +188,6 @@ export class P3RAudioController {
     harmonic.stop(startTime + duration * 0.5 + 0.05);
   }
 
-  /** Soft muffled underwater bubble droplet */
   private spawnSoftDroplet(
     ctx: AudioContext,
     startTime: number,
@@ -234,18 +231,12 @@ export class P3RAudioController {
     this.sfxEnabled = !this.sfxEnabled;
     if (this.sfxEnabled) {
       this.ensureContext();
-      this.playTrackSwitch();
     }
-    this.emit(
-      this.isPlaying
-        ? `NOW PLAYING · ${this.tracks[this.currentIdx].title}`
-        : '轻柔水下交互音效已就绪 · 音频放入 public/audio/ 即播',
-      false
-    );
+    this.emit(this.getCurrentStatusText());
     return this.sfxEnabled;
   }
 
-  /** 1. Soft Makoto Underwater Plunge — Warm deep current + 5 hushed stereo bubbles */
+  /** Soft underwater plunge for dive replay */
   public playSplash() {
     const ctx = this.ensureContext();
     if (!ctx || ctx.state !== 'running') return;
@@ -279,7 +270,6 @@ export class P3RAudioController {
     noise.start(now);
     noise.stop(now + 1.65);
 
-    // Gentle deep-water swell
     const sub = ctx.createOscillator();
     const sg = ctx.createGain();
     sub.type = 'sine';
@@ -295,7 +285,7 @@ export class P3RAudioController {
 
     const bubbles = [
       { delay: 0.24, f0: 260, f1: 540, pan: -0.4, vol: 0.017 },
-      { delay: 0.40, f0: 340, f1: 680, pan: 0.32, vol: 0.015 },
+      { delay: 0.4, f0: 340, f1: 680, pan: 0.32, vol: 0.015 },
       { delay: 0.58, f0: 290, f1: 600, pan: -0.18, vol: 0.014 },
       { delay: 0.78, f0: 390, f1: 740, pan: 0.42, vol: 0.012 },
       { delay: 1.02, f0: 320, f1: 640, pan: -0.1, vol: 0.01 }
@@ -305,32 +295,17 @@ export class P3RAudioController {
     });
   }
 
-  /** 2. Whisper-soft Blade Hover — Barely-there water breath (75ms debounce) */
-  public playBladeHover() {
-    const ctx = this.ensureContext();
-    if (!ctx || ctx.state !== 'running') return;
-    const nowMs = performance.now();
-    if (nowMs - this.lastHoverAt < 75) return;
-    this.lastHoverAt = nowMs;
-
-    const now = ctx.currentTime;
-    this.spawnSoftDroplet(ctx, now, 680, 960, 0.042, 0.015, -0.12);
-    this.spawnVelvetTone(ctx, now, 880, 0.22, 0.013, 0.5, -0.12, 0.016);
-  }
-
-  /** 3. Soft Canvas Click / Vortex Release — Gentle water drop + warm hushed glass fifth */
+  /** Soft canvas click / vortex release sound (direct canvas interaction only) */
   public playShatter(strong = false) {
     const ctx = this.ensureContext();
     if (!ctx || ctx.state !== 'running') return;
     const now = ctx.currentTime;
 
     if (!strong) {
-      // Single click: soft muted water droplet + warm D5 -> A5 velvet glass echo
       this.spawnSoftDroplet(ctx, now, 340, 640, 0.068, 0.022, 0);
       this.spawnVelvetTone(ctx, now + 0.015, 587.33, 0.58, 0.024, 0.65, -0.12, 0.024);
       this.spawnVelvetTone(ctx, now + 0.062, 880.0, 0.72, 0.016, 0.72, 0.14, 0.028);
     } else {
-      // Vortex release: dreamy hushed Dmaj9 bloom drifting underwater
       this.spawnSoftDroplet(ctx, now, 280, 590, 0.085, 0.024, 0);
       const chord = [
         { f: 293.66, t: 0.0, g: 0.024, p: -0.32 },
@@ -344,38 +319,29 @@ export class P3RAudioController {
     }
   }
 
-  /** 4. Hushed Track Switch / Confirm */
-  public playTrackSwitch() {
-    const ctx = this.ensureContext();
-    if (!ctx || ctx.state !== 'running') return;
-    const now = ctx.currentTime;
-    this.spawnVelvetTone(ctx, now, 523.25, 0.28, 0.022, 0.52, -0.08, 0.02);
-    this.spawnVelvetTone(ctx, now + 0.05, 783.99, 0.46, 0.018, 0.62, 0.1, 0.024);
-  }
-
+  /** Clean, silent track switching (never plays decorative SFX on music UI controls) */
   public async selectTrack(index: number, autoPlay = true) {
     if (index < 0 || index >= this.tracks.length) return;
-    this.ensureContext();
-    this.playTrackSwitch();
-
     const changed = index !== this.currentIdx;
     this.currentIdx = index;
     const track = this.tracks[this.currentIdx];
 
-    if (changed || this.bgmAudio.src.indexOf(track.src) === -1) {
+    if (changed) {
+      this.bgmAudio.pause();
       this.bgmAudio.src = track.src;
+      this.bgmAudio.load();
     }
 
     if (autoPlay) {
       await this.play();
     } else {
-      this.emit(`READY · ${track.title}`, false);
+      this.playbackStatus = 'idle';
+      this.emit(`已选「${track.title}」· 点击播放`);
     }
   }
 
   public async togglePlay() {
-    this.ensureContext();
-    if (this.isPlaying) {
+    if (this.playbackStatus === 'playing' || this.playbackStatus === 'loading') {
       this.pause();
     } else {
       await this.play();
@@ -385,30 +351,41 @@ export class P3RAudioController {
   public async play() {
     const track = this.tracks[this.currentIdx];
     if (!track) return;
-    this.isPlaying = true;
-    this.emit(`LOADING · ${track.title}`, false);
+    this.playbackStatus = 'loading';
+    this.emit(`正在加载 · ${track.title}…`);
     try {
       await this.bgmAudio.play();
+      this.playbackStatus = 'playing';
+      this.emit(`正在播放 · ${track.title}`);
     } catch {
-      this.isPlaying = false;
-      this.emit(`待放入音频：public${track.src}`, true);
+      this.playbackStatus = 'unavailable';
+      this.emit(`「${track.title}」暂不可播放（音源筹备中）`);
     }
   }
 
   public pause() {
     this.bgmAudio.pause();
-    this.isPlaying = false;
+    this.playbackStatus = 'paused';
     const track = this.tracks[this.currentIdx];
-    this.emit(`PAUSED · ${track.title}`, false);
+    this.emit(`已暂停 · ${track.title}`);
   }
 
-  private emit(statusText: string, isWarn: boolean) {
+  private getCurrentStatusText() {
+    const t = this.tracks[this.currentIdx];
+    if (this.playbackStatus === 'playing') return `正在播放 · ${t.title}`;
+    if (this.playbackStatus === 'loading') return `正在加载 · ${t.title}…`;
+    if (this.playbackStatus === 'paused') return `已暂停 · ${t.title}`;
+    if (this.playbackStatus === 'unavailable') return `「${t.title}」暂不可播放（音源筹备中）`;
+    return `已选「${t.title}」· 点击播放背景音乐`;
+  }
+
+  private emit(statusText: string) {
     this.onStateChange?.({
+      trackIndex: this.currentIdx,
       track: this.tracks[this.currentIdx],
-      isPlaying: this.isPlaying,
+      playbackStatus: this.playbackStatus,
       sfxEnabled: this.sfxEnabled,
-      statusText,
-      isWarn
+      statusText
     });
   }
 }

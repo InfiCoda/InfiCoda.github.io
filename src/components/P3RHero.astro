@@ -2,6 +2,7 @@
 import { SITE_CONFIG } from '../config/site';
 import CodaGlyph from './CodaGlyph.astro';
 import AudioDeck from './AudioDeck.astro';
+import ThemeToggle from './ThemeToggle.astro';
 ---
 
 <section class="hero-stage" id="top" aria-label="coda 结城理入水式开场">
@@ -9,33 +10,51 @@ import AudioDeck from './AudioDeck.astro';
   <div class="hero-watermark" aria-hidden="true">CODA</div>
   <canvas class="hero-canvas" id="coda-canvas" aria-hidden="true"></canvas>
 
+  <!-- Visible during dive intro so visitors can enter immediately -->
+  <div class="dive-skip-wrap">
+    <button type="button" class="dive-skip-btn" id="skip-dive-btn">
+      跳过入水 · 立即进入 →
+    </button>
+  </div>
+
+  <!-- Prominent first-visit discovery hint positioned near the coda. particles -->
+  <div class="particle-discover-cue" id="particle-discover-cue">
+    <span><strong>划过</strong> 拨开水光 · <strong>单击</strong> 碎镜波纹 · <strong>长按</strong> 深潜漩涡</span>
+  </div>
+
   <header class="hero-topbar">
     <div class="brand-cluster dive-ui dive-top-left">
       <a href="#top" class="brand-mark">
-        <CodaGlyph size={22} />
+        <CodaGlyph size={24} />
         <span class="brand-name">{SITE_CONFIG.brandId}</span>
       </a>
       <span class="brand-sub">PERSONAL ARCHIVE · CODA</span>
     </div>
 
     <div class="hud-right dive-ui dive-top-right">
-      <div class="p3r-hud" aria-label="实时日期与月相">
-        <div class="hud-date-wrap">
-          <span class="hud-date" id="hud-date">--/--</span>
-          <span class="hud-day" id="hud-day">---</span>
-        </div>
-        <div class="hud-divider" aria-hidden="true"></div>
-        <div class="hud-moon-wrap">
-          <svg class="moon-svg" id="hud-moon-svg" viewBox="0 0 28 28" aria-hidden="true"></svg>
-          <div class="hud-moon-text">
-            <span class="hud-moon-phase" id="hud-moon-phase">月相</span>
-            <span class="hud-moon-next" id="hud-moon-next">距满月</span>
+      <div class="hud-top-row">
+        <div class="p3r-hud" aria-label="实时日期与月相">
+          <div class="hud-date-wrap">
+            <span class="hud-date" id="hud-date">--/--</span>
+            <span class="hud-day" id="hud-day">---</span>
+          </div>
+          <div class="hud-divider" aria-hidden="true"></div>
+          <div class="hud-moon-wrap">
+            <svg class="moon-svg" id="hud-moon-svg" viewBox="0 0 28 28" aria-hidden="true"></svg>
+            <div class="hud-moon-text">
+              <span class="hud-moon-phase" id="hud-moon-phase">月相</span>
+              <span class="hud-moon-next" id="hud-moon-next">距满月</span>
+            </div>
           </div>
         </div>
+
+        <ThemeToggle />
       </div>
 
-      <div class="hud-controls">
-        <button type="button" class="shard-btn is-active" id="sfx-btn">音效 ON</button>
+      <div class="hud-controls" role="group" aria-label="画布动效与交互音效控制">
+        <button type="button" class="shard-btn is-active" id="sfx-btn" aria-pressed="true">
+          粒子音效：开
+        </button>
         <button type="button" class="shard-btn" id="replay-btn">重播入水</button>
         <button type="button" class="shard-btn" id="motion-btn">暂停动效</button>
       </div>
@@ -78,10 +97,7 @@ import AudioDeck from './AudioDeck.astro';
       <p class="hero-slogan">{SITE_CONFIG.slogan}</p>
     </div>
     <div class="hero-hints">
-      <span class="gesture-hint">
-        <strong>划过</strong> 拨水折射 · <strong>单击</strong> 碎镜冲击 <span class="lime-dot">●</span> · <strong>长按</strong> 深潜漩涡
-      </span>
-      <a href="#manifesto" class="scroll-cue">DIVE DEEPER ↓</a>
+      <a href="#manifesto" class="scroll-cue">继续向下阅读 ↓</a>
     </div>
   </div>
 </section>

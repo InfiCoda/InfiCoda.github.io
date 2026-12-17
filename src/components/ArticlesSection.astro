@@ -15,20 +15,22 @@ function formatDate(d: Date) {
 
 <section class="band reveal" id="articles">
   <div class="band-meta">
-    <span class="band-index">03 / ARTICLES</span>
+    <div class="band-heading-wrap">
+      <span class="band-index">03 / ARTICLES</span>
+    </div>
     <span class="band-title">文章</span>
-    <span class="draft-pill">MARKDOWN · GIT SYNC</span>
+    <span class="draft-pill">可点击进入阅读页</span>
   </div>
   <div class="index-list">
     {
       posts.map((post) => (
-        <a class="index-row" href={`/articles/${post.id}/`}>
+        <a class="index-link-card" href={`/articles/${post.id}/`}>
           <span class="row-date">{formatDate(post.data.date)}</span>
           <div class="row-main">
             <span class="row-name">{post.data.title}</span>
             <span class="row-note">{post.data.summary}</span>
           </div>
-          <span class="row-arrow">→</span>
+          <span class="row-cta">阅读文章 →</span>
         </a>
       ))
     }

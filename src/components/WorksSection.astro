@@ -4,36 +4,38 @@ import { SITE_CONFIG } from '../config/site';
 
 <section class="band reveal" id="works">
   <div class="band-meta">
-    <span class="band-index">02 / CURATION</span>
-    <span class="band-title">作品集 · 占位骨架</span>
-    <span class="draft-pill">CURATING · P3R FRAME</span>
+    <div class="band-heading-wrap">
+      <span class="band-index">02 / WORKS</span>
+    </div>
+    <span class="band-title">作品集 · 策展筹备中</span>
+    <span class="draft-pill">以下条目尚未开放访问</span>
   </div>
   <div class="works-stack">
     <div class="featured-slot-wrap">
-      <article class="featured-slot">
+      <article class="featured-slot" aria-label="镇站代表作预留槽（筹备中）">
         <div class="featured-top">
           <span class="slot-badge">{SITE_CONFIG.featuredWork.badge}</span>
-          <span class="slot-status">{SITE_CONFIG.featuredWork.status}</span>
+          <span class="slot-status">筹备中 · 暂未开放</span>
         </div>
         <h3 class="featured-title">{SITE_CONFIG.featuredWork.title}</h3>
         <p class="featured-desc">{SITE_CONFIG.featuredWork.desc}</p>
         <div class="embed-wireframe">
           <span>{SITE_CONFIG.featuredWork.wireframeLabel}</span>
-          <span>READY</span>
+          <span>COMING SOON</span>
         </div>
       </article>
     </div>
 
-    <div class="index-list">
+    <div class="index-list" role="list" aria-label="即将开放的作品列表">
       {
         SITE_CONFIG.placeholderWorks.map((work) => (
-          <div class="index-row">
+          <div class="work-item--upcoming" role="listitem" aria-disabled="true">
             <span class="row-num">{work.num}</span>
             <div class="row-main">
               <span class="row-name">{work.name}</span>
               <span class="row-note">{work.note}</span>
             </div>
-            <span class="row-arrow">↗</span>
+            <span class="upcoming-tag">筹备中 · 暂未开放</span>
           </div>
         ))
       }

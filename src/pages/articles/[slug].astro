@@ -2,6 +2,7 @@
 import { getCollection, render } from 'astro:content';
 import BaseLayout from '../../layouts/BaseLayout.astro';
 import CodaGlyph from '../../components/CodaGlyph.astro';
+import ThemeToggle from '../../components/ThemeToggle.astro';
 import { SITE_CONFIG } from '../../config/site';
 
 export async function getStaticPaths() {
@@ -19,12 +20,15 @@ const dateStr = `${post.data.date.getFullYear()}.${String(post.data.date.getMont
 ---
 
 <BaseLayout title={`${post.data.title} — ${SITE_CONFIG.brandId}`} description={post.data.summary}>
-  <article class="article-shell">
+  <div class="article-topbar">
     <a class="back-link" href="/#articles">← 返回 {SITE_CONFIG.brandId} 首页</a>
+    <ThemeToggle />
+  </div>
 
+  <article class="article-shell">
     <header class="article-header">
       <div class="article-meta">
-        <span class="band-index">{post.data.tag}</span>
+        <span class="slot-badge">{post.data.tag}</span>
         <time datetime={post.data.date.toISOString()}>{dateStr}</time>
       </div>
       <h1 class="article-title">{post.data.title}</h1>
@@ -39,10 +43,15 @@ const dateStr = `${post.data.date.getFullYear()}.${String(post.data.date.getMont
   <footer class="site-footer">
     <div class="footer-inner">
       <div class="footer-id">
-        <CodaGlyph size={15} />
+        <CodaGlyph size={16} />
         <span>{SITE_CONFIG.footerNote}</span>
       </div>
       <span class="footer-wide">{SITE_CONFIG.wideMotto}</span>
     </div>
   </footer>
 </BaseLayout>
+
+<script>
+  import { initThemeController } from '../../scripts/theme';
+  initThemeController();
+</script>

@@ -1,5 +1,6 @@
 import { SITE_CONFIG } from '../config/site';
-import { P3RAudioController } from './p3r-audio';
+import { P3RAudioController, type PlaybackStatus } from './p3r-audio';
+import { initThemeController, type ThemeMode } from './theme';
 
 interface Particle {
   x: number;
@@ -74,18 +75,53 @@ interface Shockwave {
   alpha: number;
 }
 
+const NIGHT_PALETTE = {
+  topColor: [242, 250, 255] as const,
+  midColor: [28, 214, 255] as const,
+  botColor: [14, 114, 255] as const,
+  hotColor: [155, 246, 255] as const,
+  cadenceColor: [232, 255, 20] as const,
+  bubbleStroke: '139, 243, 255',
+  bubbleGlint: '245, 250, 255',
+  rippleOuter: '24, 216, 255',
+  rippleCore: '175, 246, 255',
+  accentRing: '232, 255, 20',
+  rayTop: '145, 244, 255',
+  rayMid: '0, 108, 255',
+  washTop: '215, 248, 255',
+  washMid: '24, 216, 255',
+  waterLine: '245, 250, 255',
+  halo: '24, 216, 255',
+  cadenceHalo: '232, 255, 20'
+};
+
+const DAY_PALETTE = {
+  topColor: [7, 25, 54] as const,
+  midColor: [0, 71, 224] as const,
+  botColor: [0, 128, 245] as const,
+  hotColor: [0, 168, 255] as const,
+  cadenceColor: [0, 148, 198] as const,
+  bubbleStroke: '0, 102, 224',
+  bubbleGlint: '255, 255, 255',
+  rippleOuter: '0, 102, 224',
+  rippleCore: '0, 71, 224',
+  accentRing: '0, 164, 216',
+  rayTop: '255, 255, 255',
+  rayMid: '10, 132, 255',
+  washTop: '255, 255, 255',
+  washMid: '110, 196, 255',
+  waterLine: '0, 82, 255',
+  halo: '0, 122, 255',
+  cadenceHalo: '0, 168, 216'
+};
+
 const PHYSICS = {
   repelRadius: 132,
   repelForce: 7.2,
   vortexRadius: 248,
   vortexSpin: 0.46,
   spring: 0.068,
-  damping: 0.84,
-  topWhite: [242, 250, 255] as const,
-  midCyan: [28, 214, 255] as const,
-  botCobalt: [14, 114, 255] as const,
-  hotCyan: [155, 246, 255] as const,
-  limeSpark: [232, 255, 20] as const
+  damping: 0.84
 };
 
 function lerp(a: number, b: number, t: number) {
@@ -100,6 +136,22 @@ function easeOutQuart(t: number) {
 }
 function easeInOutSine(t: number) {
   return -(Math.cos(Math.PI * clamp01(t)) - 1) / 2;
+}
+
+function detectLowPowerDevice(): boolean {
+  if (typeof navigator === 'undefined') return false;
+  const cores = navigator.hardwareConcurrency ?? 8;
+  const mem = (navigator as unknown as { deviceMemory?: number }).deviceMemory ?? 8;
+  return cores <= 4 || mem <= 4;
+}
+
+function getTagLabel(isActive: boolean, status: PlaybackStatus): string {
+  if (!isActive) return '切换';
+  if (status === 'playing') return '播放中';
+  if (status === 'loading') return '加载中';
+  if (status === 'unavailable') return '暂不可播';
+  if (status === 'paused') return '已暂停';
+  return '当前';
 }
 
 function initP3RHud() {
@@ -162,28 +214,44 @@ function initP3RHud() {
 export function bootP3RExperience() {
   initP3RHud();
 
+  let currentTheme: ThemeMode = document.documentElement.dataset.theme === 'day' ? 'day' : 'night';
+  const lowPower = detectLowPowerDevice();
+
   const canvas = document.getElementById('coda-canvas') as HTMLCanvasElement | null;
   const stage = canvas?.parentElement as HTMLElement | null;
   const motionBtn = document.getElementById('motion-btn');
   const replayBtn = document.getElementById('replay-btn');
+  const skipDiveBtn = document.getElementById('skip-dive-btn');
   const sfxBtn = document.getElementById('sfx-btn');
+  const discoverCue = document.getElementById('particle-discover-cue');
   const deckEl = document.getElementById('audio-deck');
   const playBtn = document.getElementById('deck-play-btn');
   const statusEl = document.getElementById('deck-status');
   const trackBtns = Array.from(document.querySelectorAll<HTMLButtonElement>('[data-track-index]'));
 
-  // Setup Web Audio UI SFX + 3-Track Walkman Controller
+  // Setup cleanly separated BGM controller & canvas-only SFX
   const audio = new P3RAudioController(SITE_CONFIG.bgmTracks, (state) => {
-    if (deckEl) deckEl.classList.toggle('is-playing', state.isPlaying);
-    if (playBtn) playBtn.textContent = state.isPlaying ? 'PAUSE' : 'PLAY';
+    if (deckEl) {
+      deckEl.classList.toggle('is-playing', state.playbackStatus === 'playing');
+      deckEl.dataset.state = state.playbackStatus;
+    }
+    if (playBtn) {
+      if (state.playbackStatus === 'playing') playBtn.textContent = '暂停音乐';
+      else if (state.playbackStatus === 'loading') playBtn.textContent = '加载中…';
+      else playBtn.textContent = '播放音乐';
+    }
     if (statusEl) {
       statusEl.textContent = state.statusText;
-      statusEl.classList.toggle('is-warn', state.isWarn);
     }
+    // Fix: sync BOTH aria-current AND .track-tag text across ALL tracks
     trackBtns.forEach((btn) => {
       const idx = Number(btn.dataset.trackIndex);
-      const isCurrent = SITE_CONFIG.bgmTracks[idx]?.id === state.track.id;
+      const isCurrent = idx === state.trackIndex;
       btn.setAttribute('aria-current', isCurrent ? 'true' : 'false');
+      const tag = btn.querySelector<HTMLElement>('[data-track-tag]');
+      if (tag) {
+        tag.textContent = getTagLabel(isCurrent, state.playbackStatus);
+      }
     });
   });
 
@@ -198,7 +266,8 @@ export function bootP3RExperience() {
 
   sfxBtn?.addEventListener('click', () => {
     const enabled = audio.toggleSfx();
-    sfxBtn.textContent = enabled ? '音效 ON' : '音效 OFF';
+    sfxBtn.textContent = enabled ? '粒子音效：开' : '粒子音效：关';
+    sfxBtn.setAttribute('aria-pressed', String(enabled));
     sfxBtn.classList.toggle('is-active', enabled);
   });
 
@@ -228,10 +297,16 @@ export function bootP3RExperience() {
           }
         });
       },
-      { threshold: 0.12 }
+      { threshold: 0.1 }
     );
     reveals.forEach((el) => io.observe(el));
   }
+
+  let renderOnce: (() => void) | null = null;
+  initThemeController((themeState) => {
+    currentTheme = themeState.mode;
+    renderOnce?.();
+  });
 
   if (!canvas || !stage) return;
   const ctx = canvas.getContext('2d', { alpha: true });
@@ -239,7 +314,7 @@ export function bootP3RExperience() {
 
   let width = 0;
   let height = 0;
-  let dpr = Math.min(window.devicePixelRatio || 1, 2);
+  let dpr = Math.min(window.devicePixelRatio || 1, lowPower ? 1.5 : 2);
   let particles: Particle[] = [];
   let bubbles: Bubble[] = [];
   let plungeBubbles: PlungeBubble[] = [];
@@ -248,6 +323,8 @@ export function bootP3RExperience() {
   let shockwaves: Shockwave[] = [];
   let rafId: number | null = null;
   let isPaused = prefersReduced;
+  let isOffscreen = false;
+  let hasInteractedCanvas = false;
   let time = 0;
 
   const dive = {
@@ -269,16 +346,21 @@ export function bootP3RExperience() {
     vortexRadiusVisual: 0
   };
 
+  function getPalette() {
+    return currentTheme === 'day' ? DAY_PALETTE : NIGHT_PALETTE;
+  }
+
   function initBubbles() {
-    const count = Math.min(48, Math.max(20, Math.floor(width / 26)));
+    const maxCount = lowPower ? 18 : 38;
+    const count = Math.min(maxCount, Math.max(12, Math.floor(width / 32)));
     bubbles = [];
     for (let i = 0; i < count; i++) {
       bubbles.push({
         x: Math.random() * width,
         y: Math.random() * height,
-        r: 1.6 + Math.random() * 5.2,
-        vy: 0.26 + Math.random() * 0.6,
-        swayAmp: 0.25 + Math.random() * 0.6,
+        r: 1.6 + Math.random() * 4.8,
+        vy: 0.24 + Math.random() * 0.52,
+        swayAmp: 0.25 + Math.random() * 0.55,
         phase: Math.random() * Math.PI * 2,
         alpha: 0.08 + Math.random() * 0.16
       });
@@ -290,27 +372,45 @@ export function bootP3RExperience() {
       x: cx,
       y: cy,
       r: 12,
-      maxR: Math.max(width, height) * 0.74,
+      maxR: Math.max(width, height) * 0.72,
       speed: isPrimary ? 4.2 : 3.4,
       alpha: isPrimary ? 0.72 : 0.48,
       wobbleFreq: 5 + Math.floor(Math.random() * 3),
-      wobbleAmp: isPrimary ? 6.5 : 4.6,
+      wobbleAmp: isPrimary ? 6.0 : 4.2,
       phase: Math.random() * Math.PI * 2,
       isPrimary
     });
   }
 
+  function finishDiveImmediately() {
+    dive.active = false;
+    dive.elapsed = 99;
+    dive.uiRevealed = true;
+    plungeBubbles = [];
+    waterRipples = [];
+    plungeRays = [];
+    stage!.classList.add('is-dive-skipped');
+    stage!.classList.remove('is-diving');
+    for (let i = 0; i < particles.length; i++) {
+      const p = particles[i];
+      p.x = p.ox;
+      p.y = p.oy;
+      p.vx = 0;
+      p.vy = 0;
+      p.energy = 0;
+    }
+    renderFrame();
+  }
+
   function startSlowDive(withSound = false) {
     if (prefersReduced) {
-      stage!.classList.remove('is-diving');
-      dive.active = false;
-      dive.elapsed = 99;
-      dive.uiRevealed = true;
+      finishDiveImmediately();
       return;
     }
 
     if (withSound) audio.playSplash();
 
+    stage!.classList.remove('is-dive-skipped');
     stage!.classList.add('is-diving');
     void stage!.offsetWidth;
 
@@ -323,30 +423,31 @@ export function bootP3RExperience() {
     plungeRays = [];
     shockwaves = [];
 
-    const rayCount = 7;
+    const rayCount = lowPower ? 4 : 6;
     for (let i = 0; i < rayCount; i++) {
       plungeRays.push({
-        x: width * (0.12 + (i / (rayCount - 1)) * 0.76) + (Math.random() - 0.5) * 50,
-        w: 38 + Math.random() * 88,
+        x: width * (0.12 + (i / Math.max(1, rayCount - 1)) * 0.76) + (Math.random() - 0.5) * 45,
+        w: 38 + Math.random() * 80,
         slant: -0.24 - Math.random() * 0.18,
-        alpha: 0.055 + Math.random() * 0.095,
+        alpha: 0.055 + Math.random() * 0.09,
         phase: Math.random() * Math.PI * 2
       });
     }
 
-    const burstCount = Math.min(200, Math.max(100, Math.floor(width / 6.2)));
-    const focusX = width > 820 ? width * 0.52 : width * 0.5;
+    const burstMax = lowPower ? 85 : 170;
+    const burstCount = Math.min(burstMax, Math.max(55, Math.floor(width / 7.5)));
+    const focusX = width * 0.5;
     for (let i = 0; i < burstCount; i++) {
       const spread = (Math.random() - 0.5) * width * 0.92;
       const nearCenter = Math.abs(spread) < width * 0.26;
       plungeBubbles.push({
         x: focusX + spread,
         y: height * (0.35 + Math.random() * 0.8),
-        vx: (Math.random() - 0.5) * (nearCenter ? 4.0 : 2.0),
-        vy: -(4.6 + Math.random() * (nearCenter ? 9.6 : 5.8)),
-        r: nearCenter ? 1.6 + Math.random() * 6.4 : 1.1 + Math.random() * 3.8,
+        vx: (Math.random() - 0.5) * (nearCenter ? 3.8 : 1.8),
+        vy: -(4.4 + Math.random() * (nearCenter ? 9.0 : 5.4)),
+        r: nearCenter ? 1.6 + Math.random() * 6.0 : 1.1 + Math.random() * 3.6,
         life: 1,
-        decay: 0.0042 + Math.random() * 0.0058,
+        decay: 0.0044 + Math.random() * 0.0058,
         phase: Math.random() * Math.PI * 2,
         isMist: Math.random() < 0.36
       });
@@ -357,7 +458,8 @@ export function bootP3RExperience() {
     const rect = stage!.getBoundingClientRect();
     width = Math.max(320, Math.floor(rect.width));
     height = Math.max(420, Math.floor(rect.height));
-    dpr = Math.min(window.devicePixelRatio || 1, 2);
+    const isNarrow = width < 640;
+    dpr = Math.min(window.devicePixelRatio || 1, lowPower || isNarrow ? 1.5 : 2);
 
     canvas!.width = Math.floor(width * dpr);
     canvas!.height = Math.floor(height * dpr);
@@ -374,9 +476,9 @@ export function bootP3RExperience() {
     if (!octx) return;
 
     const word = SITE_CONFIG.particleWord;
-    const centerX = width > 820 ? width * 0.50 : width * 0.50;
-    const centerY = width > 820 ? height * 0.46 : height * 0.28;
-    const fontSize = Math.min(width * 0.21, height * 0.35, 244);
+    const centerX = width * 0.5;
+    const centerY = width > 820 ? height * 0.42 : height * 0.24;
+    const fontSize = Math.min(width * 0.21, height * 0.33, 240);
 
     octx.clearRect(0, 0, width, height);
     octx.font = `700 italic ${fontSize}px "Space Grotesk", -apple-system, BlinkMacSystemFont, sans-serif`;
@@ -404,7 +506,9 @@ export function bootP3RExperience() {
     }
 
     const img = octx.getImageData(0, 0, width, height).data;
-    const gap = width < 520 ? 3.2 : width < 960 ? 4 : 4.6;
+    // Adaptive spacing for smooth 60fps on low-end & mobile devices
+    const baseGap = width < 520 ? 3.8 : width < 960 ? 4.3 : 4.8;
+    const gap = lowPower ? baseGap * 1.25 : baseGap;
     const nextParticles: Particle[] = [];
     const topY = centerY - fontSize * 0.45;
     const spanY = fontSize * 0.9;
@@ -443,10 +547,10 @@ export function bootP3RExperience() {
             vx: svx,
             vy: svy,
             size: isLimeDot
-              ? 1.65 + Math.random() * 0.85
+              ? 1.7 + Math.random() * 0.85
               : isShard
                 ? 2.0 + Math.random() * 1.5
-                : 1.1 + Math.random() * 0.9,
+                : 1.15 + Math.random() * 0.9,
             angle: Math.random() * Math.PI,
             spin: (Math.random() - 0.5) * 0.06,
             phase: Math.random() * Math.PI * 2,
@@ -461,7 +565,8 @@ export function bootP3RExperience() {
       }
     }
 
-    const dustCount = Math.min(64, Math.floor(width / 18));
+    const dustMax = lowPower ? 24 : 52;
+    const dustCount = Math.min(dustMax, Math.floor(width / 22));
     for (let i = 0; i < dustCount; i++) {
       const dx = Math.random() * width;
       const dy = Math.random() * height;
@@ -508,7 +613,7 @@ export function bootP3RExperience() {
     if (dive.active) {
       dive.elapsed += 0.016;
       const cx = width * 0.5;
-      const cy = width > 820 ? height * 0.46 : height * 0.28;
+      const cy = width > 820 ? height * 0.42 : height * 0.24;
 
       if (dive.rippleStage === 0 && dive.elapsed >= 0.92) {
         dive.rippleStage = 1;
@@ -689,6 +794,7 @@ export function bootP3RExperience() {
   }
 
   function renderDiveCinematics() {
+    const pal = getPalette();
     const t = dive.elapsed;
 
     if (dive.active && t < 4.2) {
@@ -702,9 +808,9 @@ export function bootP3RExperience() {
         const xTop = ray.x + sway;
         const xBot = xTop + height * ray.slant;
         const grad = ctx!.createLinearGradient(xTop, 0, xBot, height);
-        grad.addColorStop(0, `rgba(145, 244, 255, ${(ray.alpha * rayAlpha * 1.45).toFixed(3)})`);
-        grad.addColorStop(0.48, `rgba(0, 108, 255, ${(ray.alpha * rayAlpha).toFixed(3)})`);
-        grad.addColorStop(1, 'rgba(4, 11, 26, 0)');
+        grad.addColorStop(0, `rgba(${pal.rayTop}, ${(ray.alpha * rayAlpha * 1.45).toFixed(3)})`);
+        grad.addColorStop(0.48, `rgba(${pal.rayMid}, ${(ray.alpha * rayAlpha).toFixed(3)})`);
+        grad.addColorStop(1, 'rgba(0, 0, 0, 0)');
         ctx!.fillStyle = grad;
         ctx!.beginPath();
         ctx!.moveTo(xTop - ray.w * 0.5, 0);
@@ -723,8 +829,8 @@ export function bootP3RExperience() {
       const fade = 1 - easeInOutSine(t / 1.12);
 
       const topWash = ctx!.createLinearGradient(0, Math.max(0, lineY - 240), 0, Math.max(4, lineY + 64));
-      topWash.addColorStop(0, `rgba(215, 248, 255, ${(fade * 0.62).toFixed(3)})`);
-      topWash.addColorStop(0.55, `rgba(24, 216, 255, ${(fade * 0.4).toFixed(3)})`);
+      topWash.addColorStop(0, `rgba(${pal.washTop}, ${(fade * 0.58).toFixed(3)})`);
+      topWash.addColorStop(0.55, `rgba(${pal.washMid}, ${(fade * 0.36).toFixed(3)})`);
       topWash.addColorStop(1, 'rgba(0, 82, 255, 0)');
       ctx!.fillStyle = topWash;
       ctx!.fillRect(0, 0, width, Math.max(0, lineY + 64));
@@ -738,12 +844,12 @@ export function bootP3RExperience() {
         if (x === 0) ctx!.moveTo(x, y);
         else ctx!.lineTo(x, y);
       }
-      ctx!.strokeStyle = `rgba(245, 250, 255, ${(fade * 0.92).toFixed(3)})`;
+      ctx!.strokeStyle = `rgba(${pal.waterLine}, ${(fade * 0.88).toFixed(3)})`;
       ctx!.lineWidth = 2.6;
       ctx!.stroke();
 
-      ctx!.strokeStyle = `rgba(24, 216, 255, ${(fade * 0.52).toFixed(3)})`;
-      ctx!.lineWidth = 9;
+      ctx!.strokeStyle = `rgba(${pal.rippleOuter}, ${(fade * 0.45).toFixed(3)})`;
+      ctx!.lineWidth = 8;
       ctx!.stroke();
       ctx!.restore();
     }
@@ -759,7 +865,7 @@ export function bootP3RExperience() {
           if (x === 0) ctx!.moveTo(x, wy);
           else ctx!.lineTo(x, wy);
         }
-        ctx!.strokeStyle = `rgba(139, 243, 255, ${(shimmerEnv * 0.09).toFixed(3)})`;
+        ctx!.strokeStyle = `rgba(${pal.bubbleStroke}, ${(shimmerEnv * 0.12).toFixed(3)})`;
         ctx!.lineWidth = 1.6;
         ctx!.stroke();
       }
@@ -781,18 +887,18 @@ export function bootP3RExperience() {
         else ctx!.lineTo(rx, ry);
       }
       ctx!.closePath();
-      ctx!.strokeStyle = `rgba(24, 216, 255, ${(wr.alpha * 0.24).toFixed(3)})`;
+      ctx!.strokeStyle = `rgba(${pal.rippleOuter}, ${(wr.alpha * 0.24).toFixed(3)})`;
       ctx!.lineWidth = 8;
       ctx!.stroke();
 
-      ctx!.strokeStyle = `rgba(175, 246, 255, ${(wr.alpha * 0.78).toFixed(3)})`;
+      ctx!.strokeStyle = `rgba(${pal.rippleCore}, ${(wr.alpha * 0.72).toFixed(3)})`;
       ctx!.lineWidth = 1.5;
       ctx!.stroke();
 
       if (wr.isPrimary && wr.alpha > 0.28) {
         ctx!.beginPath();
         ctx!.ellipse(wr.x, wr.y, wr.r * 0.86, wr.r * 0.62, 0, 0, Math.PI * 2);
-        ctx!.strokeStyle = `rgba(232, 255, 20, ${((wr.alpha - 0.28) * 0.55).toFixed(3)})`;
+        ctx!.strokeStyle = `rgba(${pal.accentRing}, ${((wr.alpha - 0.28) * 0.55).toFixed(3)})`;
         ctx!.lineWidth = 1;
         ctx!.stroke();
       }
@@ -803,18 +909,18 @@ export function bootP3RExperience() {
       const pb = plungeBubbles[i];
       const a = Math.max(0, pb.life);
       if (pb.isMist) {
-        ctx!.fillStyle = `rgba(180, 244, 255, ${(a * 0.36).toFixed(3)})`;
+        ctx!.fillStyle = `rgba(${pal.bubbleStroke}, ${(a * 0.3).toFixed(3)})`;
         ctx!.beginPath();
         ctx!.arc(pb.x, pb.y, pb.r * 0.65, 0, Math.PI * 2);
         ctx!.fill();
       } else {
-        ctx!.strokeStyle = `rgba(165, 245, 255, ${(a * 0.62).toFixed(3)})`;
+        ctx!.strokeStyle = `rgba(${pal.bubbleStroke}, ${(a * 0.56).toFixed(3)})`;
         ctx!.lineWidth = 1.05;
         ctx!.beginPath();
         ctx!.arc(pb.x, pb.y, pb.r, 0, Math.PI * 2);
         ctx!.stroke();
 
-        ctx!.fillStyle = `rgba(245, 250, 255, ${(a * 0.82).toFixed(3)})`;
+        ctx!.fillStyle = `rgba(${pal.bubbleGlint}, ${(a * 0.78).toFixed(3)})`;
         ctx!.beginPath();
         ctx!.arc(pb.x - pb.r * 0.32, pb.y - pb.r * 0.32, Math.max(0.6, pb.r * 0.24), 0, Math.PI * 2);
         ctx!.fill();
@@ -823,16 +929,17 @@ export function bootP3RExperience() {
   }
 
   function renderFrame() {
+    const pal = getPalette();
     ctx!.clearRect(0, 0, width, height);
 
     for (let i = 0; i < bubbles.length; i++) {
       const b = bubbles[i];
       ctx!.beginPath();
       ctx!.arc(b.x, b.y, b.r, 0, Math.PI * 2);
-      ctx!.strokeStyle = `rgba(139, 243, 255, ${b.alpha.toFixed(3)})`;
+      ctx!.strokeStyle = `rgba(${pal.bubbleStroke}, ${b.alpha.toFixed(3)})`;
       ctx!.lineWidth = 0.9;
       ctx!.stroke();
-      ctx!.fillStyle = `rgba(245, 250, 255, ${(b.alpha * 1.4).toFixed(3)})`;
+      ctx!.fillStyle = `rgba(${pal.bubbleGlint}, ${(b.alpha * 1.35).toFixed(3)})`;
       ctx!.beginPath();
       ctx!.arc(b.x - b.r * 0.32, b.y - b.r * 0.32, Math.max(0.5, b.r * 0.22), 0, Math.PI * 2);
       ctx!.fill();
@@ -845,15 +952,15 @@ export function bootP3RExperience() {
       ctx!.save();
       ctx!.beginPath();
       ctx!.arc(sw.x, sw.y, sw.r, 0, Math.PI * 2);
-      ctx!.strokeStyle = `rgba(24, 216, 255, ${(sw.alpha * 0.65).toFixed(3)})`;
-      ctx!.lineWidth = 1.4;
+      ctx!.strokeStyle = `rgba(${pal.rippleOuter}, ${(sw.alpha * 0.65).toFixed(3)})`;
+      ctx!.lineWidth = 1.5;
       ctx!.stroke();
 
       if (sw.alpha > 0.3) {
         ctx!.beginPath();
         ctx!.arc(sw.x, sw.y, Math.max(2, sw.r * 0.72), 0, Math.PI * 2);
-        ctx!.strokeStyle = `rgba(232, 255, 20, ${((sw.alpha - 0.3) * 0.8).toFixed(3)})`;
-        ctx!.lineWidth = 1;
+        ctx!.strokeStyle = `rgba(${pal.accentRing}, ${((sw.alpha - 0.3) * 0.8).toFixed(3)})`;
+        ctx!.lineWidth = 1.1;
         ctx!.stroke();
       }
       ctx!.restore();
@@ -865,8 +972,8 @@ export function bootP3RExperience() {
       ctx!.save();
       ctx!.translate(pointer.x, pointer.y);
       ctx!.rotate(time * 0.9);
-      ctx!.strokeStyle = `rgba(24, 216, 255, ${a.toFixed(3)})`;
-      ctx!.lineWidth = 1.2;
+      ctx!.strokeStyle = `rgba(${pal.rippleOuter}, ${a.toFixed(3)})`;
+      ctx!.lineWidth = 1.3;
       ctx!.beginPath();
       ctx!.moveTo(0, -r);
       ctx!.lineTo(r, 0);
@@ -875,7 +982,7 @@ export function bootP3RExperience() {
       ctx!.closePath();
       ctx!.stroke();
 
-      ctx!.strokeStyle = `rgba(232, 255, 20, ${(a * 0.8).toFixed(3)})`;
+      ctx!.strokeStyle = `rgba(${pal.accentRing}, ${(a * 0.8).toFixed(3)})`;
       ctx!.beginPath();
       ctx!.moveTo(-r - 9, 0);
       ctx!.lineTo(r + 9, 0);
@@ -903,36 +1010,36 @@ export function bootP3RExperience() {
       let b: number;
       let alpha: number;
       if (p.isLimeDot) {
-        r = Math.round(lerp(PHYSICS.limeSpark[0], 255, e * 0.5));
-        g = Math.round(lerp(PHYSICS.limeSpark[1], 255, e * 0.5));
-        b = Math.round(lerp(PHYSICS.limeSpark[2], 235, e * 0.5));
-        alpha = (p.isAmbient ? 0.38 + e * 0.5 : 0.94) * revealMul;
+        r = Math.round(lerp(pal.cadenceColor[0], 255, e * 0.35));
+        g = Math.round(lerp(pal.cadenceColor[1], 255, e * 0.35));
+        b = Math.round(lerp(pal.cadenceColor[2], 240, e * 0.35));
+        alpha = (p.isAmbient ? 0.35 + e * 0.5 : 0.95) * revealMul;
       } else {
         let br: number;
         let bg: number;
         let bb: number;
         if (p.vGrad < 0.52) {
           const t = p.vGrad / 0.52;
-          br = lerp(PHYSICS.topWhite[0], PHYSICS.midCyan[0], t);
-          bg = lerp(PHYSICS.topWhite[1], PHYSICS.midCyan[1], t);
-          bb = lerp(PHYSICS.topWhite[2], PHYSICS.midCyan[2], t);
+          br = lerp(pal.topColor[0], pal.midColor[0], t);
+          bg = lerp(pal.topColor[1], pal.midColor[1], t);
+          bb = lerp(pal.topColor[2], pal.midColor[2], t);
         } else {
           const t = (p.vGrad - 0.52) / 0.48;
-          br = lerp(PHYSICS.midCyan[0], PHYSICS.botCobalt[0], t);
-          bg = lerp(PHYSICS.midCyan[1], PHYSICS.botCobalt[1], t);
-          bb = lerp(PHYSICS.midCyan[2], PHYSICS.botCobalt[2], t);
+          br = lerp(pal.midColor[0], pal.botColor[0], t);
+          bg = lerp(pal.midColor[1], pal.botColor[1], t);
+          bb = lerp(pal.midColor[2], pal.botColor[2], t);
         }
-        r = Math.round(lerp(br, PHYSICS.hotCyan[0], e * 0.85));
-        g = Math.round(lerp(bg, PHYSICS.hotCyan[1], e * 0.85));
-        b = Math.round(lerp(bb, PHYSICS.hotCyan[2], e * 0.85));
-        alpha = (p.isAmbient ? 0.24 + e * 0.55 : 0.86 + e * 0.14) * revealMul;
+        r = Math.round(lerp(br, pal.hotColor[0], e * 0.85));
+        g = Math.round(lerp(bg, pal.hotColor[1], e * 0.85));
+        b = Math.round(lerp(bb, pal.hotColor[2], e * 0.85));
+        alpha = (p.isAmbient ? 0.22 + e * 0.55 : 0.88 + e * 0.12) * revealMul;
       }
 
       if (e > 0.36 && !p.isAmbient) {
-        const haloColor = p.isLimeDot ? '232, 255, 20' : '24, 216, 255';
-        ctx!.fillStyle = `rgba(${haloColor}, ${((e - 0.36) * 0.26 * revealMul).toFixed(3)})`;
+        const haloColor = p.isLimeDot ? pal.cadenceHalo : pal.halo;
+        ctx!.fillStyle = `rgba(${haloColor}, ${((e - 0.36) * 0.24 * revealMul).toFixed(3)})`;
         ctx!.beginPath();
-        ctx!.arc(p.x, p.y, p.size * 2.9, 0, Math.PI * 2);
+        ctx!.arc(p.x, p.y, p.size * 2.8, 0, Math.PI * 2);
         ctx!.fill();
       }
 
@@ -961,8 +1068,30 @@ export function bootP3RExperience() {
     }
   }
 
+  renderOnce = renderFrame;
+
+  function shouldRunLoop() {
+    return !isPaused && !isOffscreen && !document.hidden;
+  }
+
+  function startLoopIfNeeded() {
+    if (shouldRunLoop() && !rafId) {
+      rafId = requestAnimationFrame(loop);
+    }
+  }
+
+  function stopLoop() {
+    if (rafId) {
+      cancelAnimationFrame(rafId);
+      rafId = null;
+    }
+  }
+
   function loop() {
-    if (isPaused) return;
+    if (!shouldRunLoop()) {
+      rafId = null;
+      return;
+    }
     time += 0.016;
     stepPhysics();
     renderFrame();
@@ -970,7 +1099,15 @@ export function bootP3RExperience() {
   }
 
   function updateMotionButton() {
-    if (motionBtn) motionBtn.textContent = isPaused ? '恢复动效' : '暂停动效';
+    if (motionBtn) {
+      motionBtn.textContent = isPaused ? '恢复动效' : '暂停动效';
+    }
+  }
+
+  function markCanvasInteracted() {
+    if (hasInteractedCanvas) return;
+    hasInteractedCanvas = true;
+    discoverCue?.classList.add('is-settled');
   }
 
   function getLocalPos(e: PointerEvent) {
@@ -987,6 +1124,7 @@ export function bootP3RExperience() {
     pointer.x = pos.x;
     pointer.y = pos.y;
     pointer.active = true;
+    markCanvasInteracted();
   });
 
   canvas.addEventListener('pointerdown', (e) => {
@@ -997,6 +1135,7 @@ export function bootP3RExperience() {
     pointer.down = true;
     pointer.downAt = performance.now();
     pointer.vortexActive = false;
+    markCanvasInteracted();
     try {
       canvas.setPointerCapture(e.pointerId);
     } catch {
@@ -1029,24 +1168,22 @@ export function bootP3RExperience() {
     if (!pointer.down) pointer.active = false;
   });
 
-  document.querySelectorAll('.blade-link').forEach((link) => {
-    link.addEventListener('mouseenter', () => {
-      audio.playBladeHover();
-      if (isPaused) return;
-      const r = link.getBoundingClientRect();
-      const cr = canvas.getBoundingClientRect();
-      triggerShockwave(r.right - cr.left, r.top - cr.top + r.height * 0.5, 6.8);
-    });
+  // Skip dive button & Escape key
+  skipDiveBtn?.addEventListener('click', () => {
+    finishDiveImmediately();
+  });
+
+  window.addEventListener('keydown', (e) => {
+    if (e.key === 'Escape' && dive.active) {
+      finishDiveImmediately();
+    }
   });
 
   motionBtn?.addEventListener('click', () => {
     isPaused = !isPaused;
     updateMotionButton();
-    if (!isPaused) rafId = requestAnimationFrame(loop);
-    else if (rafId) {
-      cancelAnimationFrame(rafId);
-      rafId = null;
-    }
+    if (!isPaused) startLoopIfNeeded();
+    else stopLoop();
   });
 
   replayBtn?.addEventListener('click', () => {
@@ -1056,8 +1193,26 @@ export function bootP3RExperience() {
       isPaused = false;
       updateMotionButton();
     }
-    if (!rafId) rafId = requestAnimationFrame(loop);
+    startLoopIfNeeded();
   });
+
+  // Pause rendering when tab hidden or hero off-screen to protect battery & low-end devices
+  document.addEventListener('visibilitychange', () => {
+    if (document.hidden) stopLoop();
+    else startLoopIfNeeded();
+  });
+
+  if ('IntersectionObserver' in window) {
+    const heroIo = new IntersectionObserver(
+      (entries) => {
+        isOffscreen = !entries[0]?.isIntersecting;
+        if (isOffscreen) stopLoop();
+        else startLoopIfNeeded();
+      },
+      { threshold: 0.02 }
+    );
+    heroIo.observe(stage);
+  }
 
   updateMotionButton();
 
@@ -1074,6 +1229,6 @@ export function bootP3RExperience() {
   (document.fonts ? document.fonts.ready : Promise.resolve()).then(() => {
     sampleWordParticles(!prefersReduced, false);
     renderFrame();
-    if (!isPaused) rafId = requestAnimationFrame(loop);
+    startLoopIfNeeded();
   });
 }

@@ -2,21 +2,19 @@
 import { SITE_CONFIG } from '../config/site';
 ---
 
-<div class="audio-deck-wrap dive-ui dive-audio" aria-label="背景音乐切歌器">
-  <div class="audio-deck" id="audio-deck">
+<div class="audio-deck-wrap dive-ui dive-audio" aria-label="背景音乐播放器">
+  <div class="audio-deck" id="audio-deck" data-state="idle">
     <div class="deck-head">
       <span class="deck-label">
         <span class="eq-bars" aria-hidden="true">
           <i></i><i></i><i></i>
         </span>
-        <span>CODA WALKMAN · 3 TRACKS</span>
+        <span>背景音乐 · BGM</span>
       </span>
-      <button type="button" class="deck-play-btn" id="deck-play-btn" aria-label="播放或暂停背景音乐">
-        PLAY
-      </button>
+      <button type="button" class="deck-play-btn" id="deck-play-btn">播放音乐</button>
     </div>
 
-    <div class="deck-tracks" role="group" aria-label="可切换曲目">
+    <div class="deck-tracks" role="group" aria-label="可切换背景音乐曲目">
       {
         SITE_CONFIG.bgmTracks.map((track, idx) => (
           <button
@@ -27,14 +25,17 @@ import { SITE_CONFIG } from '../config/site';
           >
             <span class="track-idx">{track.index}</span>
             <span class="track-title">{track.title}</span>
-            <span class="track-tag">{idx === 0 ? 'SELECTED' : 'TRACK'}</span>
+            <span class="track-tag" data-track-tag>{idx === 0 ? '当前' : '切换'}</span>
           </button>
         ))
       }
     </div>
 
-    <div class="deck-status" id="deck-status">
-      点击曲目切换 · 交互音效已就绪（本地 MP3 放入 public/audio/ 即播）
+    <div class="deck-status-row" aria-live="polite">
+      <span class="status-dot" aria-hidden="true"></span>
+      <div class="deck-status" id="deck-status">
+        已选「{SITE_CONFIG.bgmTracks[0].title}」· 点击播放背景音乐
+      </div>
     </div>
   </div>
 </div>
