@@ -293,7 +293,7 @@ body {
 .particle-discover-cue {
   position: absolute;
   left: 50%;
-  top: 63%;
+  top: 55%;
   translate: -50% 0;
   z-index: 2;
   pointer-events: none;

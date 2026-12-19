@@ -24,6 +24,7 @@ export class P3RAudioController {
   private tracks: readonly BgmTrack[];
   private currentIdx = 0;
   private playbackStatus: PlaybackStatus = 'idle';
+  private playRequestId = 0;
   private onStateChange?: (state: AudioDeckSnapshot) => void;
 
   constructor(tracks: readonly BgmTrack[], onStateChange?: (state: AudioDeckSnapshot) => void) {
@@ -327,6 +328,7 @@ export class P3RAudioController {
     const track = this.tracks[this.currentIdx];
 
     if (changed) {
+      this.playRequestId += 1;
       this.bgmAudio.pause();
       this.bgmAudio.src = track.src;
       this.bgmAudio.load();
@@ -336,7 +338,7 @@ export class P3RAudioController {
       await this.play();
     } else {
       this.playbackStatus = 'idle';
-      this.emit(`已选「${track.title}」· 点击播放`);
+      this.emit(`已选「${track.title}」· 点击播放背景音乐`);
     }
   }
 
@@ -351,19 +353,30 @@ export class P3RAudioController {
   public async play() {
     const track = this.tracks[this.currentIdx];
     if (!track) return;
+    const reqId = ++this.playRequestId;
     this.playbackStatus = 'loading';
     this.emit(`正在加载 · ${track.title}…`);
     try {
       await this.bgmAudio.play();
+      if (reqId !== this.playRequestId) return;
       this.playbackStatus = 'playing';
       this.emit(`正在播放 · ${track.title}`);
-    } catch {
+    } catch (err) {
+      if (reqId !== this.playRequestId) return;
+      const errName = err instanceof DOMException ? err.name : '';
+      if (errName === 'AbortError') return;
+      if (errName === 'NotAllowedError') {
+        this.playbackStatus = 'paused';
+        this.emit(`浏览器拦截自动播放，请再次点击播放「${track.title}」`);
+        return;
+      }
       this.playbackStatus = 'unavailable';
       this.emit(`「${track.title}」暂不可播放（音源筹备中）`);
     }
   }
 
   public pause() {
+    this.playRequestId += 1;
     this.bgmAudio.pause();
     this.playbackStatus = 'paused';
     const track = this.tracks[this.currentIdx];
