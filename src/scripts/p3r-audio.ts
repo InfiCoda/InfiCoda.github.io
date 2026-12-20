@@ -31,7 +31,9 @@ export class P3RAudioController {
     this.tracks = tracks;
     this.onStateChange = onStateChange;
     this.bgmAudio = new Audio();
-    this.bgmAudio.loop = true;
+    this.bgmAudio.addEventListener('ended', () => {
+      if (this.bgmAudio.ended) this.step(1);
+    });
     this.bgmAudio.volume = 0.55;
     this.bgmAudio.preload = 'none';
 
@@ -47,6 +49,8 @@ export class P3RAudioController {
     });
 
     this.bgmAudio.addEventListener('playing', () => {
+      if (this.bgmAudio.paused) return;
+      this.ensureContext(true);
       this.playbackStatus = 'playing';
       const t = this.tracks[this.currentIdx];
       this.emit(`正在播放 · ${t.title}`);
@@ -56,7 +60,7 @@ export class P3RAudioController {
       if (this.playbackStatus === 'idle' || this.playbackStatus === 'paused') return;
       this.playbackStatus = 'unavailable';
       const t = this.tracks[this.currentIdx];
-      this.emit(`「${t.title}」暂不可播放（音源筹备中）`);
+      this.emit(`「${t.title}」暂不可播放，点击重试`);
     });
   }
 
@@ -84,8 +88,8 @@ export class P3RAudioController {
     return convolver;
   }
 
-  private ensureContext(): AudioContext | null {
-    if (!this.sfxEnabled || typeof window === 'undefined') return null;
+  private ensureContext(forMusic = false): AudioContext | null {
+    if ((!this.sfxEnabled && !forMusic) || typeof window === 'undefined') return null;
     const AudioCtx =
       window.AudioContext ||
       (window as unknown as { webkitAudioContext?: typeof AudioContext }).webkitAudioContext;
@@ -220,8 +224,33 @@ export class P3RAudioController {
     osc.stop(startTime + dur + 0.04);
   }
 
+  private blocked = false;
+  private analyser?: AnalyserNode;
+
+  public step(offset: number) {
+    const count = this.tracks.length;
+    if (count) void this.selectTrack((this.currentIdx + offset + count) % count);
+  }
+
+  public get duration() { return this.bgmAudio.duration; }
+  public get elapsed() { return this.bgmAudio.currentTime; }
+
+  // Only route the music through Web Audio once its context is running.
+  public sampleLevels(buffer: Uint8Array<ArrayBuffer>) {
+    if (!this.analyser && this.ctx?.state === 'running') {
+      this.analyser = this.ctx.createAnalyser();
+      this.analyser.fftSize = 256;
+      this.ctx.createMediaElementSource(this.bgmAudio).connect(this.analyser).connect(this.ctx.destination);
+    }
+    this.analyser?.getByteFrequencyData(buffer);
+  }
+
+  public retryAutoplay() {
+    if (this.blocked) void this.play();
+  }
+
   public unlock() {
-    this.ensureContext();
+    this.ensureContext(true);
   }
 
   public isSfxEnabled() {
@@ -353,6 +382,7 @@ export class P3RAudioController {
   public async play() {
     const track = this.tracks[this.currentIdx];
     if (!track) return;
+    this.blocked = false;
     const reqId = ++this.playRequestId;
     this.playbackStatus = 'loading';
     this.emit(`正在加载 · ${track.title}…`);
@@ -366,16 +396,18 @@ export class P3RAudioController {
       const errName = err instanceof DOMException ? err.name : '';
       if (errName === 'AbortError') return;
       if (errName === 'NotAllowedError') {
+        this.blocked = true;
         this.playbackStatus = 'paused';
         this.emit(`浏览器拦截自动播放，请再次点击播放「${track.title}」`);
         return;
       }
       this.playbackStatus = 'unavailable';
-      this.emit(`「${track.title}」暂不可播放（音源筹备中）`);
+      this.emit(`「${track.title}」暂不可播放，点击重试`);
     }
   }
 
   public pause() {
+    this.blocked = false;
     this.playRequestId += 1;
     this.bgmAudio.pause();
     this.playbackStatus = 'paused';
@@ -388,7 +420,7 @@ export class P3RAudioController {
     if (this.playbackStatus === 'playing') return `正在播放 · ${t.title}`;
     if (this.playbackStatus === 'loading') return `正在加载 · ${t.title}…`;
     if (this.playbackStatus === 'paused') return `已暂停 · ${t.title}`;
-    if (this.playbackStatus === 'unavailable') return `「${t.title}」暂不可播放（音源筹备中）`;
+    if (this.playbackStatus === 'unavailable') return `「${t.title}」暂不可播放，点击重试`;
     return `已选「${t.title}」· 点击播放背景音乐`;
   }
 

@@ -1,6 +1,6 @@
 ---
 import { SITE_CONFIG } from '../config/site';
-import CodaGlyph from './CodaGlyph.astro';
+import CodaSignature from './CodaSignature.astro';
 import AudioDeck from './AudioDeck.astro';
 import ThemeToggle from './ThemeToggle.astro';
 ---
@@ -17,16 +17,10 @@ import ThemeToggle from './ThemeToggle.astro';
     </button>
   </div>
 
-  <!-- Prominent first-visit discovery hint positioned near the coda. particles -->
-  <div class="particle-discover-cue" id="particle-discover-cue">
-    <span><strong>划过</strong> 拨开水光 · <strong>单击</strong> 碎镜波纹 · <strong>长按</strong> 深潜漩涡</span>
-  </div>
-
   <header class="hero-topbar">
     <div class="brand-cluster dive-ui dive-top-left">
-      <a href="#top" class="brand-mark">
-        <CodaGlyph size={24} />
-        <span class="brand-name">{SITE_CONFIG.brandId}</span>
+      <a href="#top" class="brand-mark" aria-label={SITE_CONFIG.brandId}>
+        <CodaSignature />
       </a>
       <span class="brand-sub">PERSONAL ARCHIVE · CODA</span>
     </div>
@@ -87,8 +81,6 @@ import ThemeToggle from './ThemeToggle.astro';
         </li>
       </ul>
     </nav>
-
-    <AudioDeck />
   </div>
 
   <div class="hero-bottom dive-ui dive-bottom">
@@ -101,6 +93,7 @@ import ThemeToggle from './ThemeToggle.astro';
     </div>
   </div>
 </section>
+<AudioDeck />
 
 <div class="slash-divider" aria-hidden="true"></div>
 

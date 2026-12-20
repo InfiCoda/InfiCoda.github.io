@@ -289,46 +289,6 @@ body {
   margin-right: auto;
 }
 
-/* Prominent first-time particle interaction prompt near coda. particles */
-.particle-discover-cue {
-  position: absolute;
-  left: 50%;
-  top: 55%;
-  translate: -50% 0;
-  z-index: 2;
-  pointer-events: none;
-  display: inline-flex;
-  align-items: center;
-  gap: 10px;
-  padding: 8px 18px;
-  background: var(--p3-surface-elev);
-  border: 1px solid var(--p3-rule-strong);
-  clip-path: polygon(9px 0%, 100% 0%, calc(100% - 9px) 100%, 0% 100%);
-  font-family: var(--p3-mono);
-  font-size: 13px;
-  color: var(--p3-text);
-  white-space: nowrap;
-  box-shadow: 0 8px 24px rgba(0, 22, 68, 0.28);
-  transition: opacity 0.6s ease;
-}
-
-.particle-discover-cue strong {
-  color: var(--p3-cyan);
-  font-weight: 600;
-}
-
-:root[data-theme="day"] .particle-discover-cue strong {
-  color: var(--p3-cobalt);
-}
-
-.particle-discover-cue.is-settled {
-  opacity: 0.72;
-}
-
-.hero-stage.is-diving .particle-discover-cue {
-  opacity: 0;
-}
-
 @media (prefers-reduced-motion: no-preference) {
   .dive-ui {
     opacity: 1;
@@ -347,7 +307,6 @@ body {
   .hero-stage.is-diving .dive-blade-1 { translate: -38px 8px; }
   .hero-stage.is-diving .dive-blade-2 { translate: -44px 10px; }
   .hero-stage.is-diving .dive-blade-3 { translate: -50px 12px; }
-  .hero-stage.is-diving .dive-audio { translate: 28px 10px; }
   .hero-stage.is-diving .dive-bottom { translate: 0 20px; }
 
   .hero-stage:not(.is-diving) .dive-top-left { transition-delay: 0.04s; }
@@ -355,7 +314,6 @@ body {
   .hero-stage:not(.is-diving) .dive-blade-1 { transition-delay: 0.22s; }
   .hero-stage:not(.is-diving) .dive-blade-2 { transition-delay: 0.32s; }
   .hero-stage:not(.is-diving) .dive-blade-3 { transition-delay: 0.42s; }
-  .hero-stage:not(.is-diving) .dive-audio { transition-delay: 0.36s; }
   .hero-stage:not(.is-diving) .dive-bottom { transition-delay: 0.4s; }
 
   /* Instant reveal when user skips dive or prefers reduced motion */
@@ -398,22 +356,12 @@ body {
   flex: none;
 }
 
-.brand-name {
-  font-family: var(--p3-cond);
-  font-style: italic;
-  font-weight: 900;
-  font-size: 28px;
-  letter-spacing: 0.06em;
-  line-height: 1;
-  text-transform: uppercase;
-}
-
 .brand-sub {
   font-family: var(--p3-mono);
   font-size: 11.5px;
   letter-spacing: 0.16em;
   color: var(--p3-muted);
-  padding-left: 34px;
+  padding-left: 0;
 }
 
 /* TOP RIGHT: P3R Calendar + Moon HUD + Day/Night Time Switcher + Clear Enlarged Controls */
@@ -747,217 +695,6 @@ body {
 .blade-link:hover .blade-zh,
 .blade-link:focus-visible .blade-zh {
   color: var(--p3-blade-hover-fg);
-}
-
-/* ================= P3R WALKMAN / MP3 BGM DECK ================= */
-.audio-deck-wrap {
-  pointer-events: auto;
-  padding: 1.5px;
-  background: linear-gradient(135deg, rgba(24, 216, 255, 0.65) 0%, rgba(0, 82, 255, 0.5) 60%, rgba(232, 255, 20, 0.45) 100%);
-  clip-path: polygon(14px 0, 100% 0, 100% calc(100% - 14px), calc(100% - 14px) 100%, 0 100%, 0 14px);
-  width: min(352px, 100%);
-}
-
-.audio-deck {
-  background: var(--p3-surface-elev);
-  backdrop-filter: blur(12px);
-  clip-path: polygon(13px 0, 100% 0, 100% calc(100% - 13px), calc(100% - 13px) 100%, 0 100%, 0 13px);
-  padding: 14px 16px;
-  display: flex;
-  flex-direction: column;
-  gap: 11px;
-}
-
-.deck-head {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 10px;
-}
-
-.deck-label {
-  display: inline-flex;
-  align-items: center;
-  gap: 8px;
-  font-family: var(--p3-cond);
-  font-style: italic;
-  font-weight: 800;
-  font-size: 16px;
-  letter-spacing: 0.08em;
-  color: var(--p3-cyan);
-}
-
-:root[data-theme="day"] .deck-label {
-  color: var(--p3-cobalt);
-}
-
-.eq-bars {
-  display: inline-flex;
-  align-items: flex-end;
-  gap: 2.5px;
-  height: 13px;
-}
-
-.eq-bars i {
-  display: block;
-  width: 2.5px;
-  height: 4px;
-  background: var(--p3-lime);
-  transition: height 0.15s ease;
-}
-
-.audio-deck.is-playing .eq-bars i:nth-child(1) {
-  animation: eq-bounce 0.65s ease-in-out infinite alternate;
-}
-
-.audio-deck.is-playing .eq-bars i:nth-child(2) {
-  animation: eq-bounce 0.48s ease-in-out 0.15s infinite alternate;
-}
-
-.audio-deck.is-playing .eq-bars i:nth-child(3) {
-  animation: eq-bounce 0.72s ease-in-out 0.3s infinite alternate;
-}
-
-@keyframes eq-bounce {
-  from { height: 3px; }
-  to { height: 13px; }
-}
-
-.deck-play-btn {
-  appearance: none;
-  min-height: 40px;
-  border: 0;
-  background: var(--p3-cobalt);
-  color: #ffffff;
-  font-family: var(--p3-mono);
-  font-size: 12.5px;
-  font-weight: 600;
-  padding: 7px 15px;
-  clip-path: polygon(7px 0%, 100% 0%, calc(100% - 7px) 100%, 0% 100%);
-  cursor: pointer;
-  transition: background 0.15s ease, color 0.15s ease;
-}
-
-.deck-play-btn:hover {
-  background: var(--p3-cyan);
-  color: #040b1a;
-}
-
-.deck-play-btn:focus-visible {
-  outline: 3px solid var(--p3-hud-accent);
-  outline-offset: 2px;
-}
-
-.deck-tracks {
-  display: flex;
-  flex-direction: column;
-  gap: 5px;
-}
-
-.track-btn {
-  appearance: none;
-  border: 0;
-  width: 100%;
-  min-height: 40px;
-  text-align: left;
-  background: var(--p3-track-bg);
-  color: var(--p3-muted);
-  padding: 8px 11px;
-  display: grid;
-  grid-template-columns: 26px 1fr auto;
-  align-items: center;
-  gap: 8px;
-  cursor: pointer;
-  border-left: 3px solid transparent;
-  transition: background 0.15s ease, color 0.15s ease, border-color 0.15s ease;
-}
-
-.track-btn:hover {
-  background: rgba(0, 82, 255, 0.24);
-  color: var(--p3-text);
-}
-
-.track-btn[aria-current="true"] {
-  background: var(--p3-track-active-bg);
-  border-left-color: var(--p3-lime);
-  color: var(--p3-text);
-  font-weight: 600;
-}
-
-.track-btn:focus-visible {
-  outline: 2px solid var(--p3-cyan);
-  outline-offset: -2px;
-}
-
-.track-idx {
-  font-family: var(--p3-cond);
-  font-style: italic;
-  font-weight: 800;
-  font-size: 15px;
-  color: var(--p3-cyan);
-}
-
-:root[data-theme="day"] .track-idx {
-  color: var(--p3-cobalt);
-}
-
-.track-title {
-  font-size: 13.5px;
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
-}
-
-.track-tag {
-  font-family: var(--p3-mono);
-  font-size: 11px;
-  color: var(--p3-faint);
-  padding: 2px 6px;
-}
-
-.track-btn[aria-current="true"] .track-tag {
-  color: var(--p3-accent-badge-fg);
-  background: var(--p3-accent-badge-bg);
-  font-weight: 600;
-  clip-path: polygon(4px 0%, 100% 0%, calc(100% - 4px) 100%, 0% 100%);
-}
-
-.deck-status-row {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  padding-top: 2px;
-}
-
-.status-dot {
-  width: 8px;
-  height: 8px;
-  border-radius: 50%;
-  flex: none;
-  background: var(--p3-cyan);
-}
-
-.audio-deck[data-state="loading"] .status-dot {
-  background: #38bdf8;
-}
-
-.audio-deck[data-state="playing"] .status-dot {
-  background: #22c55e;
-}
-
-.audio-deck[data-state="unavailable"] .status-dot {
-  background: #f59e0b;
-}
-
-.deck-status {
-  font-family: var(--p3-mono);
-  font-size: 12px;
-  line-height: 1.5;
-  color: var(--p3-muted);
-}
-
-.audio-deck[data-state="unavailable"] .deck-status {
-  color: var(--p3-text);
 }
 
 /* ================= BOTTOM HERO STRIP ================= */
@@ -1586,27 +1323,12 @@ body {
     gap: 18px;
   }
 
-  .particle-discover-cue {
-    position: relative;
-    left: auto;
-    top: auto;
-    translate: none;
-    margin: 138px auto 4px;
-    white-space: normal;
-    text-align: center;
-    font-size: 12.5px;
-  }
-
   .hero-middle {
+    padding-top: clamp(160px, 29svh, 320px);
     flex-direction: column;
     align-items: flex-start;
     margin-top: 8px;
     margin-bottom: 8px;
-  }
-
-  .audio-deck-wrap {
-    width: 100%;
-    max-width: 400px;
   }
 
   .hud-right {
@@ -1656,6 +1378,7 @@ body {
   }
 
   .hero-bottom {
+    padding-right: 62px;
     flex-direction: column;
     align-items: flex-start;
   }
@@ -1690,3 +1413,8 @@ body {
     display: none;
   }
 }
+
+@media (min-width: 821px) and (max-width: 1420px) {
+  .hero-hints { margin-right: 54px; }
+}
+.site-footer { padding-bottom: max(90px, env(safe-area-inset-bottom)); }

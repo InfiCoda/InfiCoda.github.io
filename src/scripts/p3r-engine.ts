@@ -1,5 +1,5 @@
 import { SITE_CONFIG } from '../config/site';
-import { P3RAudioController, type PlaybackStatus } from './p3r-audio';
+import { setupDeck } from './audio-deck';
 import { initThemeController, type ThemeMode } from './theme';
 
 interface Particle {
@@ -145,15 +145,6 @@ function detectLowPowerDevice(): boolean {
   return cores <= 4 || mem <= 4;
 }
 
-function getTagLabel(isActive: boolean, status: PlaybackStatus): string {
-  if (!isActive) return '切换';
-  if (status === 'playing') return '播放中';
-  if (status === 'loading') return '加载中';
-  if (status === 'unavailable') return '暂不可播';
-  if (status === 'paused') return '已暂停';
-  return '当前';
-}
-
 function initP3RHud() {
   const dateEl = document.getElementById('hud-date');
   const dayEl = document.getElementById('hud-day');
@@ -223,63 +214,13 @@ export function bootP3RExperience() {
   const replayBtn = document.getElementById('replay-btn');
   const skipDiveBtn = document.getElementById('skip-dive-btn');
   const sfxBtn = document.getElementById('sfx-btn');
-  const discoverCue = document.getElementById('particle-discover-cue');
-  const deckEl = document.getElementById('audio-deck');
-  const playBtn = document.getElementById('deck-play-btn');
-  const statusEl = document.getElementById('deck-status');
-  const trackBtns = Array.from(document.querySelectorAll<HTMLButtonElement>('[data-track-index]'));
-
-  // Setup cleanly separated BGM controller & canvas-only SFX
-  const audio = new P3RAudioController(SITE_CONFIG.bgmTracks, (state) => {
-    if (deckEl) {
-      deckEl.classList.toggle('is-playing', state.playbackStatus === 'playing');
-      deckEl.dataset.state = state.playbackStatus;
-    }
-    if (playBtn) {
-      if (state.playbackStatus === 'playing') playBtn.textContent = '暂停音乐';
-      else if (state.playbackStatus === 'loading') playBtn.textContent = '加载中…';
-      else playBtn.textContent = '播放音乐';
-    }
-    if (statusEl) {
-      statusEl.textContent = state.statusText;
-    }
-    // Fix: sync BOTH aria-current AND .track-tag text across ALL tracks
-    trackBtns.forEach((btn) => {
-      const idx = Number(btn.dataset.trackIndex);
-      const isCurrent = idx === state.trackIndex;
-      btn.setAttribute('aria-current', isCurrent ? 'true' : 'false');
-      const tag = btn.querySelector<HTMLElement>('[data-track-tag]');
-      if (tag) {
-        tag.textContent = getTagLabel(isCurrent, state.playbackStatus);
-      }
-    });
-  });
-
-  // Unlock AudioContext cleanly on first user interaction
-  const unlockOnce = () => {
-    audio.unlock();
-    window.removeEventListener('pointerdown', unlockOnce);
-    window.removeEventListener('keydown', unlockOnce);
-  };
-  window.addEventListener('pointerdown', unlockOnce, { passive: true });
-  window.addEventListener('keydown', unlockOnce, { passive: true });
+  const audio = setupDeck(SITE_CONFIG.bgmTracks);
 
   sfxBtn?.addEventListener('click', () => {
     const enabled = audio.toggleSfx();
     sfxBtn.textContent = enabled ? '粒子音效：开' : '粒子音效：关';
     sfxBtn.setAttribute('aria-pressed', String(enabled));
     sfxBtn.classList.toggle('is-active', enabled);
-  });
-
-  playBtn?.addEventListener('click', () => {
-    audio.togglePlay();
-  });
-
-  trackBtns.forEach((btn) => {
-    btn.addEventListener('click', () => {
-      const idx = Number(btn.dataset.trackIndex ?? 0);
-      audio.selectTrack(idx, true);
-    });
   });
 
   // Scroll reveal observer
@@ -324,7 +265,7 @@ export function bootP3RExperience() {
   let rafId: number | null = null;
   let isPaused = prefersReduced;
   let isOffscreen = false;
-  let hasInteractedCanvas = false;
+  let wordCenterY = 0;
   let time = 0;
 
   const dive = {
@@ -477,7 +418,12 @@ export function bootP3RExperience() {
 
     const word = SITE_CONFIG.particleWord;
     const centerX = width * 0.5;
-    const centerY = width > 820 ? height * 0.42 : height * 0.24;
+    const nav = stage!.querySelector<HTMLElement>('.hero-middle')!;
+    const topbar = stage!.querySelector<HTMLElement>('.hero-topbar')!;
+    const topEdge = topbar.offsetTop + topbar.offsetHeight;
+    const navEdge = nav.offsetTop + parseFloat(getComputedStyle(nav).paddingTop);
+    wordCenterY = width > 820 ? height * 0.42 : (topEdge + navEdge) / 2;
+    const centerY = wordCenterY;
     const fontSize = Math.min(width * 0.21, height * 0.33, 240);
 
     octx.clearRect(0, 0, width, height);
@@ -613,7 +559,7 @@ export function bootP3RExperience() {
     if (dive.active) {
       dive.elapsed += 0.016;
       const cx = width * 0.5;
-      const cy = width > 820 ? height * 0.42 : height * 0.24;
+      const cy = wordCenterY;
 
       if (dive.rippleStage === 0 && dive.elapsed >= 0.92) {
         dive.rippleStage = 1;
@@ -1104,12 +1050,6 @@ export function bootP3RExperience() {
     }
   }
 
-  function markCanvasInteracted() {
-    if (hasInteractedCanvas) return;
-    hasInteractedCanvas = true;
-    discoverCue?.classList.add('is-settled');
-  }
-
   function getLocalPos(e: PointerEvent) {
     const rect = canvas!.getBoundingClientRect();
     return { x: e.clientX - rect.left, y: e.clientY - rect.top };
@@ -1124,7 +1064,6 @@ export function bootP3RExperience() {
     pointer.x = pos.x;
     pointer.y = pos.y;
     pointer.active = true;
-    markCanvasInteracted();
   });
 
   canvas.addEventListener('pointerdown', (e) => {
@@ -1135,7 +1074,6 @@ export function bootP3RExperience() {
     pointer.down = true;
     pointer.downAt = performance.now();
     pointer.vortexActive = false;
-    markCanvasInteracted();
     try {
       canvas.setPointerCapture(e.pointerId);
     } catch {
