@@ -35,11 +35,7 @@ export class P3RAudioController {
       if (this.bgmAudio.ended) this.step(1);
     });
     this.bgmAudio.volume = 0.55;
-    this.bgmAudio.preload = 'none';
-
-    if (this.tracks.length > 0) {
-      this.bgmAudio.src = this.tracks[0].src;
-    }
+    this.bgmAudio.preload = 'auto';
 
     this.bgmAudio.addEventListener('waiting', () => {
       if (this.playbackStatus === 'playing' || this.playbackStatus === 'loading') {
@@ -246,7 +242,7 @@ export class P3RAudioController {
   }
 
   public retryAutoplay() {
-    if (this.blocked) void this.play();
+    if (this.blocked || this.playbackStatus === 'idle') void this.play();
   }
 
   public unlock() {
@@ -359,8 +355,8 @@ export class P3RAudioController {
     if (changed) {
       this.playRequestId += 1;
       this.bgmAudio.pause();
+      // Assigning src starts selection without an extra load() and cancellation.
       this.bgmAudio.src = track.src;
-      this.bgmAudio.load();
     }
 
     if (autoPlay) {
@@ -383,6 +379,7 @@ export class P3RAudioController {
     const track = this.tracks[this.currentIdx];
     if (!track) return;
     this.blocked = false;
+    if (!this.bgmAudio.src || this.bgmAudio.error) this.bgmAudio.src = track.src;
     const reqId = ++this.playRequestId;
     this.playbackStatus = 'loading';
     this.emit(`正在加载 · ${track.title}…`);
@@ -398,7 +395,7 @@ export class P3RAudioController {
       if (errName === 'NotAllowedError') {
         this.blocked = true;
         this.playbackStatus = 'paused';
-        this.emit(`浏览器拦截自动播放，请再次点击播放「${track.title}」`);
+        this.emit(`轻触页面播放 · ${track.title}`);
         return;
       }
       this.playbackStatus = 'unavailable';

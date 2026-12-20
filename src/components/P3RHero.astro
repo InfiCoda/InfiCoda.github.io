@@ -5,6 +5,13 @@ import AudioDeck from './AudioDeck.astro';
 import ThemeToggle from './ThemeToggle.astro';
 ---
 
+{import.meta.env.PROD && <script is:inline>
+  // Begin installing the audio-only worker while the homepage module loads.
+  if ('serviceWorker' in navigator) {
+    navigator.serviceWorker.register('/music-sw.js', { updateViaCache: 'none' }).catch(() => {});
+  }
+</script>}
+
 <section class="hero-stage" id="top" aria-label="coda 结城理入水式开场">
   <div class="hero-shard-bg" aria-hidden="true"></div>
   <div class="hero-watermark" aria-hidden="true">CODA</div>

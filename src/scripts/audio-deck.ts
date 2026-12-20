@@ -95,6 +95,21 @@ export function setupDeck(tracks: readonly BgmTrack[]) {
   window.addEventListener('keydown', e => {
     if (e.key === 'Enter' || e.key === ' ') unlock(e);
   });
-  void audio.play();
+  // Never hold up a user gesture or a returning visit. A first visit may
+  // briefly wait for the worker so the initial stream doubles as the cache fill.
+  const worker = navigator.serviceWorker;
+  if (!worker || worker.controller || !import.meta.env.PROD) {
+    void audio.play();
+  } else {
+    const start = () => {
+      if (deck.dataset.state === 'idle') void audio.play();
+    };
+    const fallback = window.setTimeout(start, 500);
+    worker.addEventListener('controllerchange', () => {
+      clearTimeout(fallback);
+      if (deck.dataset.state === 'idle') start();
+      else worker.controller?.postMessage('prepare-after-start');
+    }, { once: true });
+  }
   return audio;
 }
